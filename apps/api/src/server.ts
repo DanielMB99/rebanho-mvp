@@ -1,0 +1,57 @@
+// ==========================================
+// IMPORTAÇÕES E CONFIGURAÇÃO
+// ==========================================
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+
+// Importação das rotas modulares
+import especiesRoutes from './routes/especies';
+import racasRoutes from './routes/racas';
+import pastosRoutes from './routes/pastos';
+import animaisRoutes from './routes/animais';
+import dashboardRoutes from './routes/dashboard'; // <-- NOVA IMPORTAÇÃO
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 3333;
+
+const connectionString = process.env.DATABASE_URL!;
+const adapter = new PrismaPg({ connectionString });
+const prisma = new PrismaClient({ adapter });
+
+// Middlewares
+app.use(cors({ 
+  origin: '*', 
+  methods: ['GET', 'POST', 'PUT', 'DELETE'], 
+  allowedHeaders: ['Content-Type', 'Authorization'] 
+}));
+app.use(express.json());
+
+// ==========================================
+// CONECTANDO AS ROTAS MODULARES
+// ==========================================
+app.use('/api/especies', especiesRoutes(prisma));
+app.use('/api', racasRoutes(prisma)); // Raças e Categorias compartilham o mesmo arquivo
+app.use('/api/pastos', pastosRoutes(prisma));
+app.use('/api/animais', animaisRoutes(prisma));
+app.use('/api/dashboard', dashboardRoutes(prisma)); // <-- NOVA ROTA DE DASHBOARD
+
+// ==========================================
+// INICIALIZAÇÃO DO SERVIDOR
+// ==========================================
+app.listen(port, async () => {
+  // Cria a espécie BOVINO automaticamente se o banco estiver vazio ou se ela foi deletada
+  const temBovino = await prisma.especie.findUnique({ where: { id: 'BOVINO' } });
+  if (!temBovino || temBovino.deletado) {
+    if (temBovino) {
+      await prisma.especie.update({ where: { id: 'BOVINO' }, data: { deletado: false, deletadoEm: null } });
+    } else {
+      await prisma.especie.create({ data: { id: 'BOVINO', nome: 'BOVINO' } });
+    }
+  }
+  console.log(`🚀 Backend rodando em http://localhost:${port}`);
+});

@@ -1,0 +1,132 @@
+// ==========================================
+// CONFIGURAÇÕES GERAIS E CONEXÃO
+// ==========================================
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// TABELAS PRINCIPAIS (ESPÉCIES, RAÇAS, CATEGORIAS)
+// ==========================================
+
+// Tabela que armazena as Abas (Bovinos, Suínos, Ovinos, etc)
+model Especie {
+  id               String      @id // O ID é o próprio nome (ex: BOVINO)
+  nome             String      @unique
+  formularioConfig Json?       // Guarda as configurações do formulário
+  createdAt        DateTime    @default(now())
+
+  // CONTROLE DE SOFT DELETE
+  deletado         Boolean     @default(false)
+  deletadoEm       DateTime?   // Data em que foi movido para a lixeira
+
+  // Relacionamentos
+  animais          Animal[]
+  racas            Raca[]
+  categorias       Categoria[]
+  pastos           Pasto[]     @relation("PastoEspecies") // Relação N:N para multicultura
+}
+
+// Tabela de Raças (Vinculada a uma Espécie)
+model Raca {
+  id        String   @id // O ID é o próprio nome (ex: NELORE)
+  nome      String
+  especieId String
+  createdAt DateTime @default(now())
+
+  // CONTROLE DE SOFT DELETE
+  deletado  Boolean  @default(false)
+  deletadoEm DateTime?
+
+  // Relacionamentos
+  especie   Especie  @relation(fields: [especieId], references: [id])
+  animais   Animal[]
+
+  @@unique([nome, especieId])
+}
+
+// Tabela de Categorias Zootécnicas (Vinculada a uma Espécie)
+model Categoria {
+  id        String   @id // O ID é o próprio nome (ex: MATRIZ)
+  nome      String
+  especieId String
+  createdAt DateTime @default(now())
+
+  // CONTROLE DE SOFT DELETE
+  deletado  Boolean  @default(false)
+  deletadoEm DateTime?
+
+  // Relacionamentos
+  especie   Especie  @relation(fields: [especieId], references: [id])
+  animais   Animal[]
+
+  @@unique([nome, especieId])
+}
+
+// ==========================================
+// GESTÃO DE ÁREAS (PASTOS)
+// ==========================================
+model Pasto {
+  id          String    @id // O ID agora é o próprio nome (ex: PASTO 01)
+  nome        String    @unique
+  hectares    Float
+  tipo        String    @default("MONOCULTURA") // MONOCULTURA ou MULTICULTURA
+  situacao    String    @default("EM USO")      // EM USO, EM DESCANSO, EM REFORMA, ALUGADO, BLOQUEADO
+  status      String    @default("ATIVO")       // ATIVO, INATIVO, BLOQUEADO
+  createdAt   DateTime  @default(now())
+
+  // CONTROLE DE SOFT DELETE
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  // Relacionamentos
+  especies    Especie[] @relation("PastoEspecies")
+  animais     Animal[]
+}
+
+// ==========================================
+// GESTÃO DE ANIMAIS (REBANHO)
+// ==========================================
+model Animal {
+  id               String    @id @default(cuid()) // ID Interno gerado pelo sistema
+  identificacao    String    @unique              // Brinco (Apenas números)
+  nome             String?
+  sexo             String?   // MACHO, FEMEA
+  peso             Float?
+  dataUltimaPesagem DateTime?
+  createdAt        DateTime  @default(now())
+
+  // CONTROLE DE SOFT DELETE
+  deletado         Boolean   @default(false)
+  deletadoEm       DateTime?
+
+  // Rastreabilidade e Origem
+  dataNascimento   DateTime?
+  origem           String?   // NASCIDO NA FAZENDA, COMPRADO
+  origemVendedor   String?   // Nome de quem vendeu (se comprado)
+  sisbov           String?   @unique
+  paiBrinco        String?
+  maeBrinco        String?
+  fotoUrl          String?
+
+  // Situação e Status Operacional
+  situacao         String    @default("SAUDÁVEL") // SAUDÁVEL, EM TRATAMENTO, VENDIDO, etc.
+  status           String    @default("ATIVO")    // ATIVO, BLOQUEADO, INATIVO
+
+  // Vínculos (Chaves Estrangeiras)
+  especieId        String
+  especie          Especie   @relation(fields: [especieId], references: [id])
+
+  racaId           String?
+  raca             Raca?     @relation(fields: [racaId], references: [id])
+
+  categoriaId      String?
+  categoria        Categoria? @relation(fields: [categoriaId], references: [id])
+
+  pastoId          String?
+  pasto            Pasto?    @relation(fields: [pastoId], references: [id])
+}
