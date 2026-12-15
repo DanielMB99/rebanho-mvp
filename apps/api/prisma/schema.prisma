@@ -192,3 +192,42 @@ model Funcionario {
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
 }
+
+// ==========================================
+// FAZENDA (dados da propriedade)
+// ==========================================
+model Fazenda {
+  id             String    @id @default(cuid())
+  nome           String
+  cidade         String?
+  estado         String?
+  telefone       String?
+  email          String?
+  cnpj           String?   @unique
+  inscricaoEstadual String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
+}
+
+// ==========================================
+// USUÁRIOS (acesso ao sistema)
+// ==========================================
+model Usuario {
+  id             String    @id @default(cuid())
+  nome           String
+  cpf            String?   @unique
+  email          String?    @unique
+  senhaHash      String?
+  telefone       String?
+  cargo          String?
+  papel          String    @default("OPERADOR")
+  status         String    @default("ATIVO")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
+}

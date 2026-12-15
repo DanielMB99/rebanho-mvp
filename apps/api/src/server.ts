@@ -1,5 +1,5 @@
 // ==========================================
-// IMPORTAÇÕES E CONFIGURAÇÃO
+// IMPORTAÇÕES
 // ==========================================
 import express from 'express';
 import cors from 'cors';
@@ -12,10 +12,9 @@ import especiesRoutes from './routes/especies';
 import racasRoutes from './routes/racas';
 import pastosRoutes from './routes/pastos';
 import animaisRoutes from './routes/animais';
-import dashboardRoutes from './routes/dashboard'; // <-- NOVA IMPORTAÇÃO
-
-//Importação do cron job da lixeira
-import { iniciarCronLixeira } from './cron/lixeira';
+import dashboardRoutes from './routes/dashboard';
+import fazendaRoutes from './routes/fazenda';    // <-- NOVO
+import usuariosRoutes from './routes/usuarios';  // <-- NOVO
 
 dotenv.config();
 
@@ -27,10 +26,10 @@ const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 // Middlewares
-app.use(cors({ 
-  origin: '*', 
-  methods: ['GET', 'POST', 'PUT', 'DELETE'], 
-  allowedHeaders: ['Content-Type', 'Authorization'] 
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 app.use(express.json());
 
@@ -41,7 +40,9 @@ app.use('/api/especies', especiesRoutes(prisma));
 app.use('/api', racasRoutes(prisma)); // Raças e Categorias compartilham o mesmo arquivo
 app.use('/api/pastos', pastosRoutes(prisma));
 app.use('/api/animais', animaisRoutes(prisma));
-app.use('/api/dashboard', dashboardRoutes(prisma)); // <-- NOVA ROTA DE DASHBOARD
+app.use('/api/dashboard', dashboardRoutes(prisma));
+app.use('/api/fazenda', fazendaRoutes(prisma));    // <-- NOVO
+app.use('/api/usuarios', usuariosRoutes(prisma));  // <-- NOVO
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR
@@ -57,7 +58,4 @@ app.listen(port, async () => {
     }
   }
   console.log(`🚀 Backend rodando em http://localhost:${port}`);
-  
-    // Inicia o cron job da lixeira (limpeza diária às 03:00)
-  iniciarCronLixeira(prisma);
 });

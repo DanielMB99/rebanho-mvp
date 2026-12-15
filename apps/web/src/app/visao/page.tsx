@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { ArrowRight, AlertTriangle } from 'lucide-react';
 
 // Componentes de gráficos (src/components/graficos)
-import GraficoDonut from '../components/graficos/GraficoDonut';
-import GraficoBarras from '../components/graficos/GraficoBarras';
+import GraficoDonut from '../../components/graficos/GraficoDonut';
+import GraficoBarras from '../../components/graficos/GraficoBarras';
 
 // Componentes de formatação e cards (src/components)
-import AreaFormatada from '../components/AreaFormatada';
-import CardsResumo from '../components/CardsResumo';
+import AreaFormatada from '../../components/AreaFormatada';
+import CardsResumo from '../../components/CardsResumo';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)

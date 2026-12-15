@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
-  PawPrint,
+  Warehouse,
   Sprout,
   Tractor,
   CircleDollarSign,
@@ -17,14 +17,6 @@ import {
   Trash2,
   PanelLeftClose,
   PanelLeftOpen,
-  Warehouse,
-  Milk,
-  Dog,
-  Rabbit,
-  Bird,
-  Fish,
-  Beef,
-  ClipboardList,
 } from 'lucide-react';
 
 // ==========================================
@@ -108,48 +100,75 @@ export default function Sidebar({ nomeFazenda, badgeLixeira }: SidebarProps) {
       {/* Menu principal */}
       <nav className="flex-1 py-6 space-y-1 overflow-y-auto">
 
-        <Link href="/" className={`relative group ${itemClass('/')}`} title={isExpanded ? undefined : 'Visão Geral'}>
-          <LayoutDashboard size={26} className="min-w-[24px]" />
+        {/* Visão Geral → /visao */}
+        <Link
+          href="/visao"
+          className={`relative group ${itemClass('/visao')}`}
+          title={isExpanded ? undefined : 'Visão Geral'}
+        >
+          <LayoutDashboard size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Visão Geral</span>}
           {!isExpanded && <span className={tooltipClass}>Visão Geral</span>}
         </Link>
 
-       
-        <Link href="/rebanho" className={`relative group ${itemClass('/rebanho')}`} title={isExpanded ? undefined : 'Animais e Rebanho'}>
-          <span className="flex items-center gap-1 min-w-[24px]">
-            <Warehouse size={26} />
-          </span>
+        {/* Animais e Rebanho */}
+        <Link
+          href="/rebanho"
+          className={`relative group ${itemClass('/rebanho')}`}
+          title={isExpanded ? undefined : 'Animais e Rebanho'}
+        >
+          <Warehouse size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Animais e Rebanho</span>}
           {!isExpanded && <span className={tooltipClass}>Animais e Rebanho</span>}
         </Link>
 
-        <Link href="/plantacao" className={`relative group ${itemClass('/plantacao')}`} title={isExpanded ? undefined : 'Plantação & Safras'}>
-          <Sprout size={26} className="min-w-[24px]" />
+        {/* Plantação */}
+        <Link
+          href="/plantacao"
+          className={`relative group ${itemClass('/plantacao')}`}
+          title={isExpanded ? undefined : 'Plantação & Safras'}
+        >
+          <Sprout size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Plantação & Safras</span>}
           {!isExpanded && <span className={tooltipClass}>Plantação & Safras</span>}
         </Link>
 
-        <Link href="/maquinario" className={`relative group ${itemClass('/maquinario')}`} title={isExpanded ? undefined : 'Maquinários'}>
-          <Tractor size={26} className="min-w-[24px]" />
+        {/* Maquinários */}
+        <Link
+          href="/maquinario"
+          className={`relative group ${itemClass('/maquinario')}`}
+          title={isExpanded ? undefined : 'Maquinários'}
+        >
+          <Tractor size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Maquinários</span>}
           {!isExpanded && <span className={tooltipClass}>Maquinários</span>}
         </Link>
 
-        <Link href="/financeiro" className={`relative group ${itemClass('/financeiro')}`} title={isExpanded ? undefined : 'Financeiro'}>
-          <CircleDollarSign size={26} className="min-w-[24px]" />
+        {/* Financeiro */}
+        <Link
+          href="/financeiro"
+          className={`relative group ${itemClass('/financeiro')}`}
+          title={isExpanded ? undefined : 'Financeiro'}
+        >
+          <CircleDollarSign size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Financeiro</span>}
           {!isExpanded && <span className={tooltipClass}>Financeiro</span>}
         </Link>
 
-        <Link href="/funcionarios" className={`relative group ${itemClass('/funcionarios')}`} title={isExpanded ? undefined : 'Funcionários'}>
-          <Users size={26} className="min-w-[24px]" />
+        {/* Funcionários */}
+        <Link
+          href="/funcionarios"
+          className={`relative group ${itemClass('/funcionarios')}`}
+          title={isExpanded ? undefined : 'Funcionários'}
+        >
+          <Users size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Funcionários</span>}
           {!isExpanded && <span className={tooltipClass}>Funcionários</span>}
         </Link>
 
       </nav>
 
-      {/* Rodapé: Configurações, Lixeira e nome da fazenda */}
+      {/* Rodapé */}
       <div className="p-4 border-t border-[#2d6a4f] space-y-2">
         <div className={`flex ${isExpanded ? 'flex-row gap-4' : 'flex-col items-center gap-3'}`}>
 

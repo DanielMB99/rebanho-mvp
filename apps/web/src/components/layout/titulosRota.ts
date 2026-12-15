@@ -12,6 +12,7 @@ import {
   Users,
   Settings,
   Trash2,
+  Warehouse,
 } from 'lucide-react';
 
 export type TituloRota = {
@@ -28,7 +29,7 @@ export const TITULOS_ROTA: TituloRota[] = [
   { prefixo: '/funcionarios', titulo: 'Funcionários', Icone: Users },
   { prefixo: '/configuracoes', titulo: 'Configurações', Icone: Settings },
   { prefixo: '/lixeira', titulo: 'Lixeira', Icone: Trash2 },
-  { prefixo: '/inicial', titulo: 'Início', Icone: LayoutDashboard },
+  { prefixo: '/inicial', titulo: 'Início', Icone: Warehouse },
   { prefixo: '/', titulo: 'Visão Geral', Icone: LayoutDashboard },
 ];
 
