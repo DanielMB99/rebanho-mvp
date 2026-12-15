@@ -1,0 +1,95 @@
+// ==========================================
+// CRIAÇÃO DE ANIMAIS (RANDOMIZADOS + ESPECIAL)
+// ==========================================
+import { randFloat, escolher, dataNascimentoAleatoria } from './utils';
+
+const situacoesAnimais = [
+  { situacao: 'SAUDÁVEL', status: 'ATIVO' },
+  { situacao: 'SAUDÁVEL', status: 'ATIVO' },
+  { situacao: 'SAUDÁVEL', status: 'ATIVO' },
+  { situacao: 'SAUDÁVEL', status: 'ATIVO' },
+  { situacao: 'SAUDÁVEL', status: 'ATIVO' },
+  { situacao: 'EM TRATAMENTO', status: 'BLOQUEADO' },
+  { situacao: 'EM QUARENTENA', status: 'BLOQUEADO' },
+  { situacao: 'VENDIDO', status: 'INATIVO' },
+  { situacao: 'MORTO', status: 'INATIVO' },
+  { situacao: 'TRANSFERIDO', status: 'INATIVO' },
+];
+
+// Escolhe um pasto compatível com a situação do animal
+function escolherPasto(pastosAtivos: any[], especieId: string, situacao: string) {
+  const compat = pastosAtivos.filter((p) => {
+    if (!p.especies.includes(especieId)) return false;
+    if (situacao === 'EM QUARENTENA') return p.finalidade === 'QUARENTENA' || p.finalidade === 'ISOLAMENTO';
+    if (situacao === 'EM TRATAMENTO') return p.finalidade === 'TRATAMENTO' || p.finalidade === 'ISOLAMENTO';
+    return p.finalidade === 'ATIVO';
+  });
+  return compat.length > 0 ? escolher(compat).id : null;
+}
+
+export async function criarAnimais(prisma: any, especies: any[], pastosBase: any[]) {
+  const pastosAtivos = pastosBase.filter((p) => p.status === 'ATIVO');
+
+  for (const esp of especies) {
+    console.log(`🐄 Criando animais de ${esp.nome}...`);
+
+    for (let i = 1; i <= esp.qtdAnimais; i++) {
+      const nome = esp.nomes[(i - 1) % esp.nomes.length];
+      const brinco = `${esp.prefixoBrinco}${String(i).padStart(3, '0')}`;
+      const raca = escolher(esp.racas);
+      const categoria = escolher(esp.categorias);
+
+      const situacaoObj = escolher(situacoesAnimais);
+      const isInativo = situacaoObj.status === 'INATIVO';
+
+      const peso = randFloat(esp.pesoMin, esp.pesoMax, 1);
+
+      const pasto = isInativo
+        ? null
+        : escolherPasto(pastosAtivos, esp.id, situacaoObj.situacao);
+
+      await prisma.animal.upsert({
+        where: { identificacao: brinco },
+        update: {},
+        create: {
+          identificacao: brinco,
+          nome: nome.toUpperCase(),
+          sexo: escolher(['MACHO', 'FEMEA']),
+          peso,
+          especieId: esp.id,
+          racaId: `${esp.id}_${raca}`,
+          categoriaId: `${esp.id}_${categoria}`,
+          pastoId: pasto,
+          situacao: situacaoObj.situacao,
+          status: situacaoObj.status,
+          dataNascimento: dataNascimentoAleatoria(),
+          origem: escolher(['NASCIDO NA FAZENDA', 'COMPRADO']),
+          origemVendedor: null,
+        },
+      });
+    }
+  }
+
+  // Animal especial: 0717 / LULU
+  await prisma.animal.upsert({
+    where: { identificacao: '0717' },
+    update: {},
+    create: {
+      identificacao: '0717',
+      nome: 'LULU',
+      sexo: 'FEMEA',
+      peso: 150,
+      especieId: 'BOVINO',
+      racaId: 'BOVINO_GIR',
+      categoriaId: 'BOVINO_BRU',
+      pastoId: 'ALTO DA SERRA',
+      situacao: 'SAUDÁVEL',
+      status: 'ATIVO',
+      dataNascimento: new Date(2026, 2, 6),
+      origem: 'NASCIDO NA FAZENDA',
+      origemVendedor: null,
+    },
+  });
+ // console.log('✅ Animal especial 0717 / LULU criado.');
+  console.log('✅ Animais criados com sucesso.');
+}

@@ -13,36 +13,34 @@ datasource db {
 // TABELAS PRINCIPAIS (ESPÉCIES, RAÇAS, CATEGORIAS)
 // ==========================================
 
+
 // Tabela que armazena as Abas (Bovinos, Suínos, Ovinos, etc)
 model Especie {
-  id               String      @id // O ID é o próprio nome (ex: BOVINO)
+  id               String      @id
   nome             String      @unique
-  formularioConfig Json?       // Guarda as configurações do formulário
+  icone            String?
+  ordem            Int         @default(0)   // <-- NOVO: ordem de exibição (abas e cards)
+  formularioConfig Json?
   createdAt        DateTime    @default(now())
-
-  // CONTROLE DE SOFT DELETE
   deletado         Boolean     @default(false)
-  deletadoEm       DateTime?   // Data em que foi movido para a lixeira
+  deletadoEm       DateTime?
 
-  // Relacionamentos
   animais          Animal[]
   racas            Raca[]
   categorias       Categoria[]
-  pastos           Pasto[]     @relation("PastoEspecies") // Relação N:N para multicultura
+  pastos           Pasto[]     @relation("PastoEspecies")
 }
 
 // Tabela de Raças (Vinculada a uma Espécie)
 model Raca {
-  id        String   @id // O ID é o próprio nome (ex: NELORE)
+  id        String   @id
   nome      String
   especieId String
   createdAt DateTime @default(now())
 
-  // CONTROLE DE SOFT DELETE
   deletado  Boolean  @default(false)
   deletadoEm DateTime?
 
-  // Relacionamentos
   especie   Especie  @relation(fields: [especieId], references: [id])
   animais   Animal[]
 
@@ -51,16 +49,14 @@ model Raca {
 
 // Tabela de Categorias Zootécnicas (Vinculada a uma Espécie)
 model Categoria {
-  id        String   @id // O ID é o próprio nome (ex: MATRIZ)
+  id        String   @id
   nome      String
   especieId String
   createdAt DateTime @default(now())
 
-  // CONTROLE DE SOFT DELETE
   deletado  Boolean  @default(false)
   deletadoEm DateTime?
 
-  // Relacionamentos
   especie   Especie  @relation(fields: [especieId], references: [id])
   animais   Animal[]
 
@@ -71,19 +67,18 @@ model Categoria {
 // GESTÃO DE ÁREAS (PASTOS)
 // ==========================================
 model Pasto {
-  id          String    @id // O ID agora é o próprio nome (ex: PASTO 01)
+  id          String    @id
   nome        String    @unique
   hectares    Float
   tipo        String    @default("MONOCULTURA") // MONOCULTURA ou MULTICULTURA
+  finalidade  String    @default("EM PRODUCAO") // EM PRODUÇÃO, QUARENTENA, TRATAMENTO, ISOLAMENTO
   situacao    String    @default("EM USO")      // EM USO, EM DESCANSO, EM REFORMA, ALUGADO, BLOQUEADO
   status      String    @default("ATIVO")       // ATIVO, INATIVO, BLOQUEADO
   createdAt   DateTime  @default(now())
 
-  // CONTROLE DE SOFT DELETE
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
 
-  // Relacionamentos
   especies    Especie[] @relation("PastoEspecies")
   animais     Animal[]
 }
@@ -92,32 +87,31 @@ model Pasto {
 // GESTÃO DE ANIMAIS (REBANHO)
 // ==========================================
 model Animal {
-  id               String    @id @default(cuid()) // ID Interno gerado pelo sistema
-  identificacao    String    @unique              // Brinco (Apenas números)
+  id               String    @id @default(cuid())
+  identificacao    String    @unique
   nome             String?
-  sexo             String?   // MACHO, FEMEA
+  sexo             String?
   peso             Float?
   dataUltimaPesagem DateTime?
   createdAt        DateTime  @default(now())
 
-  // CONTROLE DE SOFT DELETE
   deletado         Boolean   @default(false)
   deletadoEm       DateTime?
 
-  // Rastreabilidade e Origem
   dataNascimento   DateTime?
-  origem           String?   // NASCIDO NA FAZENDA, COMPRADO
-  origemVendedor   String?   // Nome de quem vendeu (se comprado)
+  origem           String?
+  origemVendedor   String?
   sisbov           String?   @unique
   paiBrinco        String?
   maeBrinco        String?
   fotoUrl          String?
 
-  // Situação e Status Operacional
-  situacao         String    @default("SAUDÁVEL") // SAUDÁVEL, EM TRATAMENTO, VENDIDO, etc.
-  status           String    @default("ATIVO")    // ATIVO, BLOQUEADO, INATIVO
+  // NOVO: campos personalizados do formularioConfig (custom_*)
+  dadosExtras      Json?
 
-  // Vínculos (Chaves Estrangeiras)
+  situacao         String    @default("SAUDÁVEL")
+  status           String    @default("ATIVO")
+
   especieId        String
   especie          Especie   @relation(fields: [especieId], references: [id])
 
@@ -129,4 +123,72 @@ model Animal {
 
   pastoId          String?
   pasto            Pasto?    @relation(fields: [pastoId], references: [id])
+}
+
+// ==========================================
+// MÓDULO DE PLANTAÇÃO & SAFRAS
+// ==========================================
+model Plantacao {
+  id          String    @id @default(cuid())
+  nome        String    @unique
+  cultura     String?
+  areaHa      Float?
+  situacao    String    @default("EM PRODUÇÃO")
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+}
+
+// ==========================================
+// MÓDULO DE MAQUINÁRIO
+// ==========================================
+model Maquinario {
+  id          String    @id @default(cuid())
+  nome        String
+  tipo        String?
+  marca       String?
+  modelo      String?
+  ano         Int?
+  valor       Float?
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+}
+
+// ==========================================
+// MÓDULO FINANCEIRO
+// ==========================================
+model LancamentoFinanceiro {
+  id          String    @id @default(cuid())
+  descricao   String
+  tipo        String
+  categoria   String?
+  valor       Float
+  data        DateTime  @default(now())
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+}
+
+// ==========================================
+// MÓDULO DE FUNCIONÁRIOS
+// ==========================================
+model Funcionario {
+  id          String    @id @default(cuid())
+  nome        String
+  cargo       String?
+  cpf         String?   @unique
+  telefone    String?
+  salario     Float?
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
 }

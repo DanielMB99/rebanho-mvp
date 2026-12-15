@@ -1,23 +1,52 @@
 // ==========================================
 // IMPORTAÇÕES
 // ==========================================
-import Link from 'next/link';
-import GraficoPizza from './GraficoPizza';
+import CardsEstatisticasGerais from '../../components/rebanho/CardsEstatisticasGerais';
+import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
+import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
+import GraficoPizza from '../../components/graficos/GraficoPizza';
+import GraficoDonut from '../../components/graficos/GraficoDonut';
+import GraficoBarras from '../../components/graficos/GraficoBarras';
 
 // ==========================================
-// FUNÇÃO PARA BUSCAR OS DADOS DA API
+// BUSCA DE DADOS (SERVER)
 // ==========================================
-async function getEstatisticas(especie?: string) {
+async function getEspecies() {
   try {
-    const url = especie 
+    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
+async function getEstatisticas(especie?: string) {
+  const padrao = {
+    totalAnimais: 0,
+    animaisAtivos: 0,
+    animaisBloqueados: 0,
+    animaisInativos: 0,
+    animaisVendidos: 0,
+    animaisMortos: 0,
+    animaisTransferidos: 0,
+    animaisEmTratamento: 0,
+    animaisEmQuarentena: 0,
+    areaOcupada: 0,
+    taxaLotacao: 0,
+    areaPorEspecie: [] as any[],
+  };
+
+  try {
+    const url = especie
       ? `http://127.0.0.1:3333/api/dashboard/estatisticas?especie=${especie}`
       : 'http://127.0.0.1:3333/api/dashboard/estatisticas';
-      
+
     const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return { totalAnimais: 0, animaisBloqueados: 0, areaOcupada: 0, taxaLotacao: 0, areaPorEspecie: [] };
+    if (!res.ok) return padrao;
     return res.json();
-  } catch (error) {
-    return { totalAnimais: 0, animaisBloqueados: 0, areaOcupada: 0, taxaLotacao: 0, areaPorEspecie: [] };
+  } catch {
+    return padrao;
   }
 }
 
@@ -25,97 +54,132 @@ async function getEstatisticas(especie?: string) {
 // COMPONENTE PRINCIPAL (SERVER COMPONENT)
 // ==========================================
 export default async function VisaoGeralRebanho() {
-  // Busca os dados gerais
+  // 1) Estatísticas gerais
   const estatisticasGerais = await getEstatisticas();
 
-  // Busca os dados por espécie
-  const estatisticasBovinos = await getEstatisticas('BOVINO');
-  const estatisticasSuinos = await getEstatisticas('SUINO');
-  const estatisticasCaprinos = await getEstatisticas('CAPRINO');
+  // 2) Espécies cadastradas (dinâmico — aparece/some conforme cadastro)
+  const especiesApi = await getEspecies();
 
-  // Lista de espécies para renderizar os cartões
-  const especies = [
-    { nome: 'Bovinos', dados: estatisticasBovinos, emoji: '🐂' },
-    { nome: 'Suínos', dados: estatisticasSuinos, emoji: '🐖' },
-    { nome: 'Caprinos', dados: estatisticasCaprinos, emoji: '🐐' },
-  ];
+  // 3) Para cada espécie, busca as estatísticas
+  const especiesComEstatisticas = await Promise.all(
+    especiesApi.map(async (esp: any) => ({
+      id: esp.id,
+      nome: esp.nome,
+      icone: esp.icone || null,
+      estatisticas: await getEstatisticas(esp.nome),
+    }))
+  );
+
+  // ==========================================
+  // DADOS DERIVADOS PARA OS GRÁFICOS
+  // ==========================================
+
+  // Total de animais por espécie
+  const totalPorEspecie = especiesComEstatisticas.map((esp) => ({
+    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    valor: esp.estatisticas.totalAnimais,
+  }));
+
+  // Taxa de lotação por espécie
+  const lotacaoPorEspecie = especiesComEstatisticas.map((esp) => ({
+    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    valor: Number(esp.estatisticas.taxaLotacao) || 0,
+  }));
+
+  // Animais bloqueados por espécie
+  const bloqueadosPorEspecie = especiesComEstatisticas.map((esp) => ({
+    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    valor: esp.estatisticas.animaisBloqueados,
+  }));
+
+  // Área por espécie (barras) — reaproveita areaPorEspecie geral
+  const areaPorEspecie = (estatisticasGerais.areaPorEspecie || []).map((e: any) => ({
+    nome: e.especie,
+    valor: Number(e.area) || 0,
+  }));
 
   return (
     <div className="p-6 space-y-6">
-      
+
       {/* ==========================================
-          BLOCO 1: CABEÇALHO
+          CABEÇALHO
           ========================================== */}
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-800">Visão Geral do Rebanho e Plantel</h2>
       </div>
 
       {/* ==========================================
-          BLOCO 2: CARTÕES DE ESTATÍSTICAS GERAIS
+          CARDS DE ESTATÍSTICAS GERAIS (4 visíveis + scroll)
           ========================================== */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-blue-500">
-          <p className="text-sm text-gray-500 font-medium">Total de Cabeças</p>
-          <p className="text-2xl font-bold text-gray-800">{estatisticasGerais.totalAnimais}</p>
-          <p className="text-xs text-gray-400 mt-1">Todos os animais ativos</p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-green-500">
-          <p className="text-sm text-gray-500 font-medium">Área Ocupada</p>
-          <p className="text-2xl font-bold text-gray-800">{estatisticasGerais.areaOcupada} ha</p>
-          <p className="text-xs text-gray-400 mt-1">Soma de pastos ativos</p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-orange-500">
-          <p className="text-sm text-gray-500 font-medium">Taxa de Lotação</p>
-          <p className="text-2xl font-bold text-gray-800">{estatisticasGerais.taxaLotacao} UA/ha</p>
-          <p className="text-xs text-gray-400 mt-1">Média geral</p>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-red-500">
-          <p className="text-sm text-gray-500 font-medium">Bloqueados</p>
-          <p className="text-2xl font-bold text-gray-800">{estatisticasGerais.animaisBloqueados}</p>
-          <p className="text-xs text-gray-400 mt-1">Animais em tratamento</p>
-        </div>
-      </div>
+      <CardsEstatisticasGerais dados={estatisticasGerais} />
 
       {/* ==========================================
-          BLOCO 3: CARTÕES POR ESPÉCIE
+          ESTATÍSTICAS POR ESPÉCIE (DINÂMICO + CARROSSEL)
           ========================================== */}
       <div>
         <h3 className="text-lg font-bold text-gray-700 mb-4">Estatísticas por Espécie</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {especies.map((esp) => (
-            <div key={esp.nome} className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-              <h4 className="text-md font-bold text-[#1b4332] mb-3 border-b pb-2 flex items-center gap-2">
-                <span className="text-2xl">{esp.emoji}</span> {esp.nome}
-              </h4>
-              <div className="space-y-2 text-sm text-gray-700">
-                <div className="flex justify-between">
-                  <span>Total:</span>
-                  <span className="font-bold">{esp.dados.totalAnimais}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Área:</span>
-                  <span className="font-bold">{esp.dados.areaOcupada} ha</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Lotação:</span>
-                  <span className="font-bold">{esp.dados.taxaLotacao} UA/ha</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Bloqueados:</span>
-                  <span className="font-bold text-red-600">{esp.dados.animaisBloqueados}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <CardsPorEspecie especies={especiesComEstatisticas} />
       </div>
 
       {/* ==========================================
-          BLOCO 4: GRÁFICO DE PIZZA (OCUPAÇÃO POR ESPÉCIE)
+          GRÁFICOS (6)
           ========================================== */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-700 mb-4 border-b pb-2">Ocupação de Área por Cultura</h3>
-        <GraficoPizza dados={estatisticasGerais.areaPorEspecie || []} />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <BlocoGrafico titulo="Ocupação de Área por Cultura">
+          <GraficoPizza dados={estatisticasGerais.areaPorEspecie || []} />
+        </BlocoGrafico>
+
+        <BlocoGrafico titulo="Distribuição de Área por Espécie">
+          <GraficoDonut
+            dados={areaPorEspecie}
+            dataKey="valor"
+            nameKey="nome"
+            tituloCentro={`${areaPorEspecie.length} espécies`}
+            tipoUnidade="area"
+          />
+        </BlocoGrafico>
+
+        <BlocoGrafico titulo="Total de Animais por Espécie">
+          <GraficoBarras
+            dados={totalPorEspecie}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#2563eb"
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        <BlocoGrafico titulo="Taxa de Lotação por Espécie">
+          <GraficoBarras
+            dados={lotacaoPorEspecie}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#f59e0b"
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        <BlocoGrafico titulo="Animais Bloqueados por Espécie">
+          <GraficoBarras
+            dados={bloqueadosPorEspecie}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#ef4444"
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        <BlocoGrafico titulo="Área por Espécie">
+          <GraficoBarras
+            dados={areaPorEspecie}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#8b5cf6"
+            tipoUnidade="area"
+          />
+        </BlocoGrafico>
+
       </div>
     </div>
   );

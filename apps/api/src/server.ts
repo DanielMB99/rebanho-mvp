@@ -14,6 +14,9 @@ import pastosRoutes from './routes/pastos';
 import animaisRoutes from './routes/animais';
 import dashboardRoutes from './routes/dashboard'; // <-- NOVA IMPORTAÇÃO
 
+//Importação do cron job da lixeira
+import { iniciarCronLixeira } from './cron/lixeira';
+
 dotenv.config();
 
 const app = express();
@@ -54,4 +57,7 @@ app.listen(port, async () => {
     }
   }
   console.log(`🚀 Backend rodando em http://localhost:${port}`);
+  
+    // Inicia o cron job da lixeira (limpeza diária às 03:00)
+  iniciarCronLixeira(prisma);
 });

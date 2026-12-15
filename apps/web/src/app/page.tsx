@@ -2,20 +2,40 @@
 // IMPORTAÇÕES
 // ==========================================
 import Link from 'next/link';
-import { Beef, Tractor, Activity, AlertTriangle, ArrowRight } from 'lucide-react';
-import GraficoDonut from './rebanho/GraficoDonut';
-import GraficoBarras from './rebanho/GraficoBarras';
+import { ArrowRight, AlertTriangle } from 'lucide-react';
+
+// Componentes de gráficos (src/components/graficos)
+import GraficoDonut from '../components/graficos/GraficoDonut';
+import GraficoBarras from '../components/graficos/GraficoBarras';
+
+// Componentes de formatação e cards (src/components)
+import AreaFormatada from '../components/AreaFormatada';
+import CardsResumo from '../components/CardsResumo';
+
 // ==========================================
-// FUNÇÃO PARA BUSCAR OS DADOS DA API
+// BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getDashboardGeral() {
   try {
     const res = await fetch('http://127.0.0.1:3333/api/dashboard/geral', { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
-  } catch (error) {
+  } catch {
     return null;
   }
+}
+
+// ==========================================
+// CARD VAZIO (ILUSTRATIVO) PARA MÓDULOS FUTUROS
+// ==========================================
+function GraficoVazio({ titulo, descricao }: { titulo: string; descricao: string }) {
+  return (
+    <div className="bg-gray-50 p-6 rounded-lg shadow-sm border border-dashed border-gray-300 flex flex-col items-center justify-center text-center h-[352px]">
+      <h3 className="text-lg font-bold text-gray-500 mb-2 border-b pb-2 w-full">{titulo}</h3>
+      <p className="text-sm text-gray-400 mt-4">{descricao}</p>
+      <p className="text-xs text-gray-400 mt-1">Em breve</p>
+    </div>
+  );
 }
 
 // ==========================================
@@ -33,29 +53,38 @@ export default async function Home() {
     );
   }
 
-  // Cores para as situações (para o gráfico de status)
-  const getSituacaoColor = (situacao: string) => {
-    if (situacao === 'SAUDÁVEL') return 'bg-green-500';
-    if (situacao === 'EM TRATAMENTO') return 'bg-yellow-500';
-    if (situacao === 'EM QUARENTENA') return 'bg-orange-500';
-    if (situacao === 'VENDIDO') return 'bg-gray-500';
-    if (situacao === 'MORTO') return 'bg-red-500';
-    return 'bg-blue-500';
-  };
+  // ==========================================
+  // DADOS DERIVADOS PARA OS GRÁFICOS EXTRAS
+  // ==========================================
+
+  // Top espécies por área (ordenado decrescente)
+  const topEspeciesPorArea = [...(dados.areaPorEspecie || [])]
+    .map((e: any) => ({
+      nome: e.especie,
+      valor: Number(e.area) || 0,
+    }))
+    .sort((a, b) => b.valor - a.valor)
+    .slice(0, 5);
+
+  // Pastos por ocupação (topPastos já vem com nome/valor)
+  const pastosPorOcupacao = (dados.topPastos || []).map((p: any) => ({
+    nome: p.nome,
+    valor: Number(p.valor) || 0,
+  }));
 
   return (
-    <div className="p-6 space-y-6">
-      
+    <div className="space-y-6">
+
       {/* ==========================================
-          BLOCO 1: CABEÇALHO
+          CABEÇALHO (fundo escuro → texto branco)
           ========================================== */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-[#1b4332]">Visão Geral da Fazenda</h1>
-          <p className="text-gray-500 text-sm">Resumo geral do plantel e da operação.</p>
+          <h1 className="text-3xl font-bold text-white">Visão Geral da Fazenda</h1>
+          <p className="text-gray-300 text-sm">Resumo geral do plantel e da operação.</p>
         </div>
-        <Link 
-          href="/rebanho" 
+        <Link
+          href="/rebanho"
           className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm font-medium transition-colors flex items-center gap-2"
         >
           Acessar Rebanho <ArrowRight size={16} />
@@ -63,92 +92,153 @@ export default async function Home() {
       </div>
 
       {/* ==========================================
-          BLOCO 2: CARTÕES GERAIS
+          CARDS DE RESUMO
           ========================================== */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-blue-500 flex items-center gap-3">
-          <Beef className="text-blue-500" size={28} />
-          <div>
-            <p className="text-sm text-gray-500 font-medium">Total de Cabeças</p>
-            <p className="text-2xl font-bold text-gray-800">{dados.totalAnimais}</p>
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-green-500 flex items-center gap-3">
-          <Tractor className="text-green-500" size={28} />
-          <div>
-            <p className="text-sm text-gray-500 font-medium">Área Ocupada</p>
-            <p className="text-2xl font-bold text-gray-800">{dados.areaOcupada} ha</p>
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-orange-500 flex items-center gap-3">
-          <Activity className="text-orange-500" size={28} />
-          <div>
-            <p className="text-sm text-gray-500 font-medium">Taxa de Lotação</p>
-            <p className="text-2xl font-bold text-gray-800">{dados.taxaLotacao} UA/ha</p>
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-red-500 flex items-center gap-3">
-          <AlertTriangle className="text-red-500" size={28} />
-          <div>
-            <p className="text-sm text-gray-500 font-medium">Bloqueados</p>
-            <p className="text-2xl font-bold text-gray-800">{dados.animaisBloqueados}</p>
-          </div>
-        </div>
-      </div>
+      <CardsResumo dados={dados} />
 
       {/* ==========================================
-          BLOCO 3: GRÁFICOS (2 Donuts e 2 Barras)
+          SEÇÃO 1 — REBANHO (8 gráficos)
           ========================================== */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        {/* Gráfico 1: Ocupação de Área por Cultura (Donut) */}
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-          <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Ocupação de Área por Cultura</h3>
-          <GraficoDonut 
-            dados={dados.areaPorEspecie || []} 
-            dataKey="area" 
-            nameKey="especie" 
-            tituloCentro={`${dados.areaOcupada} ha`}
-          />
-        </div>
+      <section>
+        <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
+          Rebanho
+        </h2>
 
-        {/* Gráfico 2: Status Sanitário (Donut) */}
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-          <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Status Sanitário do Rebanho</h3>
-          <GraficoDonut 
-            dados={dados.statusSanitario || []} 
-            dataKey="quantidade" 
-            nameKey="status" 
-            tituloCentro={`${dados.totalAnimais} animais`}
-          />
-        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-        {/* Gráfico 3: Peso Médio por Espécie (Barras) */}
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-          <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Peso Médio por Espécie (kg)</h3>
-          <GraficoBarras 
-            dados={dados.pesoMedioFormatado || []} 
-            dataKey="valor" 
-            nameKey="nome" 
-            corBase="#2d6a4f"
-          />
-        </div>
+          {/* 1 — Ocupação de Área por Cultura (donut) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Ocupação de Área por Cultura</h3>
+            <GraficoDonut
+              dados={dados.areaPorEspecie || []}
+              dataKey="area"
+              nameKey="especie"
+              tituloCentro={<AreaFormatada areaHa={dados.areaOcupada} />}
+              tipoUnidade="area"
+            />
+          </div>
 
-        {/* Gráfico 4: Top 5 Pastos Mais Ocupados (Barras) */}
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-          <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Top 5 Pastos Mais Ocupados</h3>
-          <GraficoBarras 
-            dados={dados.topPastos || []} 
-            dataKey="valor" 
-            nameKey="nome" 
-            corBase="#40916c"
-          />
-        </div>
+          {/* 2 — Status Sanitário do Rebanho (donut) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Status Sanitário do Rebanho</h3>
+            <GraficoDonut
+              dados={dados.statusSanitario || []}
+              dataKey="quantidade"
+              nameKey="status"
+              tituloCentro={`${dados.totalAnimais} animais`}
+              tipoUnidade="numero"
+            />
+          </div>
 
-      </div>
+          {/* 3 — Peso Médio por Espécie (barras) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Peso Médio por Espécie</h3>
+            <GraficoBarras
+              dados={dados.pesoMedioFormatado || []}
+              dataKey="valor"
+              nameKey="nome"
+              corBase="#2d6a4f"
+              tipoUnidade="peso"
+            />
+          </div>
+
+          {/* 4 — Top 5 Pastos Mais Ocupados (barras) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Top 5 Pastos Mais Ocupados</h3>
+            <GraficoBarras
+              dados={dados.topPastos || []}
+              dataKey="valor"
+              nameKey="nome"
+              corBase="#40916c"
+              tipoUnidade="numero"
+            />
+          </div>
+
+          {/* 5 — Área por Espécie (barras) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Área por Espécie</h3>
+            <GraficoBarras
+              dados={dados.areaPorEspecie || []}
+              dataKey="area"
+              nameKey="especie"
+              corBase="#2563eb"
+              tipoUnidade="area"
+            />
+          </div>
+
+          {/* 6 — Animais por Situação (barras) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Animais por Situação</h3>
+            <GraficoBarras
+              dados={dados.statusSanitario || []}
+              dataKey="quantidade"
+              nameKey="status"
+              corBase="#f59e0b"
+              tipoUnidade="numero"
+            />
+          </div>
+
+          {/* 7 — Distribuição de Ocupação dos Pastos (donut) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Distribuição de Ocupação dos Pastos</h3>
+            <GraficoDonut
+              dados={pastosPorOcupacao}
+              dataKey="valor"
+              nameKey="nome"
+              tituloCentro={`${pastosPorOcupacao.length} pastos`}
+              tipoUnidade="numero"
+            />
+          </div>
+
+          {/* 8 — Top Espécies por Área (barras) */}
+          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Top Espécies por Área</h3>
+            <GraficoBarras
+              dados={topEspeciesPorArea}
+              dataKey="valor"
+              nameKey="nome"
+              corBase="#8b5cf6"
+              tipoUnidade="area"
+            />
+          </div>
+
+        </div>
+      </section>
 
       {/* ==========================================
-          BLOCO 4: ALERTA DE BLOQUEADOS
+          SEÇÃO 2 — PLANTAÇÃO (4 gráficos ilustrativos)
+          ========================================== */}
+      <section>
+        <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
+          Plantação & Safras
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+          <GraficoVazio
+            titulo="Área Plantada por Cultura"
+            descricao="Distribuição da área plantada entre as culturas da fazenda."
+          />
+
+          <GraficoVazio
+            titulo="Safras em Andamento"
+            descricao="Plantio, desenvolvimento e colheita das safras ativas."
+          />
+
+          <GraficoVazio
+            titulo="Produtividade por Talhão"
+            descricao="Comparativo de produtividade entre talhões."
+          />
+
+          <GraficoVazio
+            titulo="Calendário de Plantio e Colheita"
+            descricao="Previsão das próximas janelas de plantio e colheita."
+          />
+
+        </div>
+      </section>
+
+      {/* ==========================================
+          ALERTA DE BLOQUEADOS
           ========================================== */}
       {dados.animaisBloqueados > 0 && (
         <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
@@ -156,7 +246,10 @@ export default async function Home() {
             <AlertTriangle className="text-yellow-600" size={24} />
             <div>
               <p className="font-bold text-yellow-800">Atenção!</p>
-              <p className="text-sm text-yellow-700">Você tem {dados.animaisBloqueados} animal(is) bloqueado(s) (em tratamento ou quarentena). Verifique a aba de Sanidade.</p>
+              <p className="text-sm text-yellow-700">
+                Você tem {dados.animaisBloqueados} animal(is) bloqueado(s) (em tratamento ou quarentena).
+                Verifique a aba de Sanidade.
+              </p>
             </div>
           </div>
         </div>

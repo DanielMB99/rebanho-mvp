@@ -1,130 +1,201 @@
 // ==========================================
 // IMPORTAÇÕES
 // ==========================================
-import { Beef, Tractor, AlertTriangle, Activity } from 'lucide-react';
+import CardsEstatisticasEspecie from '../../../components/rebanho/CardsEstatisticasEspecie';
+import BlocoGrafico from '../../../components/rebanho/BlocoGrafico';
+import GraficoBarras from '../../../components/graficos/GraficoBarras';
+import GraficoDonut from '../../../components/graficos/GraficoDonut';
 
 // ==========================================
-// FUNÇÃO PARA BUSCAR OS DADOS DA API
+// BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getEstatisticas(especie: string) {
+  const padrao = {
+    totalAnimais: 0,
+    animaisAtivos: 0,
+    animaisBloqueados: 0,
+    animaisInativos: 0,
+    animaisVendidos: 0,
+    animaisMortos: 0,
+    animaisTransferidos: 0,
+    animaisEmTratamento: 0,
+    animaisEmQuarentena: 0,
+    areaOcupada: 0,
+    taxaLotacao: 0,
+    categorias: [] as any[],
+    statusSanitario: [] as any[],
+    pesoMedio: null as number | null,
+    pesoTotal: 0,
+  };
+
   try {
-    const res = await fetch(`http://127.0.0.1:3333/api/dashboard/estatisticas/${especie.toUpperCase()}`, { cache: 'no-store' });
-    if (!res.ok) return { totalAnimais: 0, animaisBloqueados: 0, areaOcupada: 0, taxaLotacao: 0, categorias: [] };
-    return res.json();
-  } catch (error) {
-    return { totalAnimais: 0, animaisBloqueados: 0, areaOcupada: 0, taxaLotacao: 0, categorias: [] };
+    const res = await fetch(
+      `http://127.0.0.1:3333/api/dashboard/estatisticas/${especie.toUpperCase()}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return padrao;
+    const data = await res.json();
+    return { ...padrao, ...data };
+  } catch {
+    return padrao;
   }
 }
 
 // ==========================================
 // COMPONENTE PRINCIPAL (SERVER COMPONENT)
 // ==========================================
-export default async function EstatisticasEspecie({ 
-  params 
-}: { 
-  params: Promise<{ especie: string }> 
+export default async function EstatisticasEspecie({
+  params,
+}: {
+  params: Promise<{ especie: string }>;
 }) {
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
-  
-  // Busca os dados
-  const dados = await getEstatisticas(especie);
 
-  // Calcula o total de animais por categoria para o gráfico
-  const totalCategorias = dados.categorias.reduce((acc: number, cat: any) => acc + cat._count.categoriaId, 0);
+  const dados = await getEstatisticas(especieFormatada);
+
+  // ------------------------------------------
+  // DADOS DERIVADOS PARA OS 6 GRÁFICOS
+  // ------------------------------------------
+
+  // 1) Categorias (quantidade) — barras
+  const dadosCategorias = (dados.categorias || [])
+    .map((c: any) => ({
+      nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
+      valor: Number(c.quantidade) || 0,
+    }))
+    .filter((c: any) => c.valor > 0)
+    .sort((a: any, b: any) => b.valor - a.valor);
+
+  // 2) Peso médio por categoria — barras
+  const dadosPesoMedioCategoria = (dados.categorias || [])
+    .map((c: any) => ({
+      nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
+      valor: Number(c.pesoMedio) || 0,
+    }))
+    .filter((c: any) => c.valor > 0)
+    .sort((a: any, b: any) => b.valor - a.valor);
+
+  // 3) Peso total por categoria — barras
+  const dadosPesoTotalCategoria = (dados.categorias || [])
+    .map((c: any) => ({
+      nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
+      valor: Number(c.pesoTotal) || 0,
+    }))
+    .filter((c: any) => c.valor > 0)
+    .sort((a: any, b: any) => b.valor - a.valor);
+
+  // 4) Status sanitário (donut)
+  const dadosStatus = (dados.statusSanitario || [])
+    .map((s: any) => ({
+      nome: s.status || 'SEM STATUS',
+      valor: Number(s.quantidade) || 0,
+    }))
+    .filter((s: any) => s.valor > 0);
+
+  // 5) Situação operacional (barras) — mesma base
+  const dadosSituacaoOperacional = dadosStatus;
+
+  // 6) Ativos x Bloqueados x Inativos (donut)
+  const dadosStatusOperacional = [
+    { nome: 'Ativos', valor: dados.animaisAtivos || 0 },
+    { nome: 'Bloqueados', valor: dados.animaisBloqueados || 0 },
+    { nome: 'Inativos', valor: dados.animaisInativos || 0 },
+  ].filter((d) => d.valor > 0);
+
+  const totalStatusOperacional = dadosStatusOperacional.reduce((acc, d) => acc + d.valor, 0);
 
   return (
     <div className="p-6 space-y-6">
-      
-      {/* ==========================================
-          BLOCO 1: CABEÇALHO
-          ========================================== */}
+
+      {/* CABEÇALHO */}
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">Estatísticas de {especieFormatada}S</h2>
-        <p className="text-sm text-gray-500">Visão geral do rebanho de {especieFormatada.toLowerCase()}s.</p>
+        <h2 className="text-2xl font-bold text-[#1b4332]">Estatísticas de {especieFormatada}S</h2>
+        <p className="text-sm text-gray-500">
+          Visão geral do rebanho de {especieFormatada.toLowerCase()}s.
+        </p>
       </div>
 
-      {/* ==========================================
-          BLOCO 2: CARTÕES DE ESTATÍSTICAS
-          ========================================== */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-blue-500">
-          <div className="flex items-center gap-3">
-            <Beef className="text-blue-500" size={24} />
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Total de Cabeças</p>
-              <p className="text-2xl font-bold text-gray-800">{dados.totalAnimais}</p>
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-green-500">
-          <div className="flex items-center gap-3">
-            <Tractor className="text-green-500" size={24} />
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Área Ocupada</p>
-              <p className="text-2xl font-bold text-gray-800">{dados.areaOcupada} ha</p>
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-orange-500">
-          <div className="flex items-center gap-3">
-            <Activity className="text-orange-500" size={24} />
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Taxa de Lotação</p>
-              <p className="text-2xl font-bold text-gray-800">{dados.taxaLotacao} UA/ha</p>
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-red-500">
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="text-red-500" size={24} />
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Bloqueados</p>
-              <p className="text-2xl font-bold text-gray-800">{dados.animaisBloqueados}</p>
-            </div>
-          </div>
-        </div>
+      {/* CARDS (4 visíveis + setas cima/baixo) */}
+      <CardsEstatisticasEspecie dados={dados} />
+
+      {/* GRÁFICOS (6) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        {/* 1 — Distribuição por Categoria */}
+        <BlocoGrafico titulo="Distribuição por Categoria">
+          <GraficoBarras
+            dados={dadosCategorias}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#1b4332"
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        {/* 2 — Status Sanitário */}
+        <BlocoGrafico titulo="Status Sanitário da Espécie">
+          <GraficoDonut
+            dados={dadosStatus}
+            dataKey="valor"
+            nameKey="nome"
+            tituloCentro={`${dados.totalAnimais} animais`}
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        {/* 3 — Situação Operacional */}
+        <BlocoGrafico titulo="Situação Operacional">
+          <GraficoBarras
+            dados={dadosSituacaoOperacional}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#2563eb"
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        {/* 4 — Ativos x Bloqueados x Inativos */}
+        <BlocoGrafico titulo="Ativos × Bloqueados × Inativos">
+          <GraficoDonut
+            dados={dadosStatusOperacional}
+            dataKey="valor"
+            nameKey="nome"
+            tituloCentro={`${totalStatusOperacional} animais`}
+            tipoUnidade="numero"
+          />
+        </BlocoGrafico>
+
+        {/* 5 — Peso Médio por Categoria */}
+        <BlocoGrafico titulo="Peso Médio por Categoria">
+          <GraficoBarras
+            dados={dadosPesoMedioCategoria}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#8b5cf6"
+            tipoUnidade="peso"
+          />
+        </BlocoGrafico>
+
+        {/* 6 — Peso Total por Categoria */}
+        <BlocoGrafico titulo="Peso Total por Categoria">
+          <GraficoBarras
+            dados={dadosPesoTotalCategoria}
+            dataKey="valor"
+            nameKey="nome"
+            corBase="#f59e0b"
+            tipoUnidade="peso"
+          />
+        </BlocoGrafico>
+
       </div>
 
-      {/* ==========================================
-          BLOCO 3: GRÁFICO DE CATEGORIAS (SIMPLES)
-          ========================================== */}
-      <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-        <h3 className="text-lg font-bold text-gray-700 mb-4 border-b pb-2">Distribuição por Categoria</h3>
-        
-        {totalCategorias === 0 ? (
-          <p className="text-gray-500 italic">Nenhum animal cadastrado para esta espécie.</p>
-        ) : (
-          <div className="space-y-4">
-            {dados.categorias.map((cat: any) => {
-              const percentual = (cat._count.categoriaId / totalCategorias) * 100;
-              return (
-                <div key={cat.categoriaId}>
-                  <div className="flex justify-between text-sm text-gray-700 mb-1">
-                    <span className="font-medium">{cat.categoriaId}</span>
-                    <span>{cat._count.categoriaId} animal(is) ({percentual.toFixed(1)}%)</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-3">
-                    <div 
-                      className="bg-[#1b4332] h-3 rounded-full transition-all duration-500" 
-                      style={{ width: `${percentual}%` }}
-                    ></div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* ==========================================
-          BLOCO 4: INFO ADICIONAL
-          ========================================== */}
+      {/* INFO ADICIONAL */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
-        <p>💡 <strong>Dica:</strong> Para ver a lista completa de animais, acesse a aba <strong>"Lista de Animais"</strong> acima.</p>
+        <p>
+          💡 <strong>Dica:</strong> Para ver a lista completa de animais, acesse a aba{' '}
+          <strong>"Lista de Animais"</strong> acima.
+        </p>
       </div>
 
     </div>
