@@ -3,6 +3,7 @@
 // ==========================================
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { ehGestor } from '../auth/sessao';
 import {
   contarStatusESituacao,
   calcularAreaPorEspecie,
@@ -160,8 +161,39 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       });
       const especiesAtivas = areaPorEspecie.filter((e) => e.area > 0).length;
 
+      // Despesas e equipe do mês corrente; a equipe só aparece para gestores
+      const mes = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+      const inicio = new Date(`${mes}-01T00:00:00.000Z`);
+      const fim = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 1));
+      const { _sum } = await prisma.despesa.aggregate({
+        where: { deletado: false, data: { gte: inicio, lt: fim } },
+        _sum: { valor: true },
+      });
+      let equipe = null;
+      if (ehGestor(res)) {
+        const porStatus = await prisma.funcionario.groupBy({
+          by: ['status'],
+          where: { deletado: false },
+          _count: { status: true },
+        });
+        const contar = (status?: string) =>
+          porStatus.reduce((acc, s) => acc + (!status || s.status === status ? s._count.status : 0), 0);
+        const folha = await prisma.pagamentoFuncionario.aggregate({
+          where: { deletado: false, competencia: inicio },
+          _sum: { total: true },
+        });
+        equipe = {
+          total: contar(),
+          ativos: contar('ATIVO'),
+          ferias: contar('FERIAS'),
+          folha: folha._sum.total ?? 0,
+        };
+      }
+
       res.json({
         ...contadores,
+        despesasMes: _sum.valor ?? 0,
+        equipe,
         areaOcupada,
         taxaLotacao,
         areaPorEspecie,

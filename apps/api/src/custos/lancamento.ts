@@ -4,7 +4,7 @@
 // sem animal (lavoura) ou da fazenda (gasto geral, sem cadeia). A soma das
 // parcelas é sempre o valor da despesa, então nada conta duas vezes.
 // ==========================================
-import { PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { ErroValidacao, lerDinheiro } from '../routes/validacao';
 import { paraCentavos, paraDecimal, Rateio, ratear, RATEIOS } from './rateio';
 
@@ -28,7 +28,7 @@ export function lerValorPositivo(valor: unknown, campo: string): bigint {
 
 // Animais que recebem o custo. Vendidos, mortos e transferidos não entram.
 async function buscarAnimais(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   especieId: string,
   alvo: Alvo,
   alvoId: string
@@ -64,7 +64,7 @@ async function buscarAnimais(
 }
 
 export async function montarParcelas(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   total: bigint,
   destinos: unknown
 ): Promise<Parcela[]> {
@@ -130,4 +130,37 @@ export async function montarParcelas(
     }
   }
   return parcelas;
+}
+
+export function gravarDespesa(
+  prisma: Prisma.TransactionClient,
+  dados: { descricao: string; data: Date; total: bigint; origem: 'MANUAL' | 'INSUMO' | 'PAGAMENTO' },
+  parcelas: Parcela[]
+) {
+  const { total, ...campos } = dados;
+  return prisma.despesa.create({
+    data: {
+      ...campos,
+      valor: paraDecimal(total),
+      parcelas: {
+        createMany: {
+          data: parcelas.map(({ centavos, ...p }) => ({ ...p, valor: paraDecimal(centavos) })),
+        },
+      },
+    },
+  });
+}
+
+// Resposta da conferência do rateio: parcelas com o animal de cada uma
+export async function detalharParcelas(prisma: Prisma.TransactionClient, parcelas: Parcela[]) {
+  const animais = await prisma.animal.findMany({
+    where: { id: { in: parcelas.flatMap((p) => p.animalId ?? []) } },
+    select: { id: true, identificacao: true, nome: true, quantidade: true },
+  });
+  const porId = new Map(animais.map((a) => [a.id, a]));
+  return parcelas.map(({ centavos, ...p }) => ({
+    ...p,
+    valor: paraDecimal(centavos),
+    animal: p.animalId ? porId.get(p.animalId) : null,
+  }));
 }

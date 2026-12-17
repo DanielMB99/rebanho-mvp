@@ -99,6 +99,16 @@ export function exigirSessao(prisma: PrismaClient) {
   };
 }
 
+// Salários e pagamentos
+export const ehGestor = (res: Response) => ['ADMIN', 'GERENTE'].includes(res.locals.usuario?.papel);
+
+export function exigirGestor(req: Request, res: Response, next: NextFunction) {
+  if (!ehGestor(res)) {
+    return res.status(403).json({ error: 'Só administradores e gerentes veem funcionários e pagamentos.' });
+  }
+  next();
+}
+
 export function exigirAdmin(req: Request, res: Response, next: NextFunction) {
   if (res.locals.usuario?.papel !== 'ADMIN') {
     return res.status(403).json({ error: 'Só administradores gerenciam usuários.' });

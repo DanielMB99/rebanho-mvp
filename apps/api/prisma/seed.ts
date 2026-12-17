@@ -11,6 +11,7 @@ import { criarAnimais } from './seedData/animais';
 import { criarCadeias } from './seedData/cadeias';
 import { criarColmeias } from './seedData/colmeias';
 import { criarGrupos } from './seedData/grupos';
+import { criarInsumos } from './seedData/insumos';
 
 dotenv.config();
 
@@ -95,6 +96,10 @@ async function main() {
   // 5) Cadeias de insumos
   await criarCadeias(prisma);
   console.log('✅ Cadeias criadas.');
+
+  // 6) Insumos, com estoque inicial
+  await criarInsumos(prisma);
+  console.log('✅ Insumos criados.');
 
   console.log('🌱 Seed finalizado com sucesso!');
 }
