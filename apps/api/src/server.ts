@@ -20,6 +20,7 @@ import lixeiraRoutes from './routes/lixeira';
 import agrupamentosRoutes from './routes/agrupamentos';
 import cadeiasRoutes from './routes/cadeias';
 import despesasRoutes from './routes/despesas';
+import colmeiasRoutes from './routes/colmeias';
 
 dotenv.config();
 
@@ -59,6 +60,7 @@ app.use('/api/lotes', agrupamentosRoutes(prisma, 'lote'));
 app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
 app.use('/api/cadeias', cadeiasRoutes(prisma));
 app.use('/api/despesas', despesasRoutes(prisma));
+app.use('/api/colmeias', colmeiasRoutes(prisma));
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR

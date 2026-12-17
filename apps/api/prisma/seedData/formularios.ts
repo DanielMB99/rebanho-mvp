@@ -132,15 +132,18 @@ export const formularioPeixes = {
 
 export const formularioAbelhas = {
   versao: 1,
-  rotuloSemPasto: 'SEM COLMEIA',
+  rotuloSemPasto: 'SEM APIÁRIO',
   secoes: [
     {
       id: 'identificacao',
-      titulo: 'Identificação',
+      titulo: 'Colmeia',
       ordem: 1,
       campos: [
         { id: 'identificacao', label: 'Código da Colmeia', tipo: 'texto', fixo: true, visivel: true, obrigatorio: true, ordem: 1 },
-        { id: 'nome', label: 'Nome / Apelido', tipo: 'texto', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
+        { id: 'racaId', label: 'Espécie de abelha', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: true, ordem: 2 },
+        { id: 'categoriaId', label: 'Categoria', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+        { id: 'situacao', label: 'Situação', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: true, ordem: 4 },
+        { id: 'pastoId', label: 'Apiário / Local', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 5 },
       ],
     },
     {
@@ -148,10 +151,8 @@ export const formularioAbelhas = {
       titulo: 'Dados de Apicultura / Meliponicultura',
       ordem: 2,
       campos: [
-        { id: 'racaId', label: 'Tipo / Espécie', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
-        { id: 'custom_rainha', label: 'Rainha marcada?', tipo: 'booleano', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
-        { id: 'custom_florada', label: 'Florada predominante', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 3 },
-        { id: 'custom_producao', label: 'Produção de mel (kg/ano)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 4 },
+        { id: 'custom_florada', label: 'Florada predominante', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 1 },
+        { id: 'custom_producao', label: 'Produção de mel (kg/ano)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
       ],
     },
   ],

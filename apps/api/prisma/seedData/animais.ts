@@ -22,7 +22,6 @@ const DATA_PESAGEM = new Date('2026-12-01');
 const SEXO_POR_CATEGORIA: Record<string, string> = {
   MATRIZ: 'FEMEA',
   POSTURA: 'FEMEA',
-  RAINHA: 'FEMEA',
   TOURO: 'MACHO',
   REPRODUTOR: 'MACHO',
   'CACHAÇO': 'MACHO',
@@ -43,7 +42,7 @@ function escolherPasto(pastosAtivos: any[], especieId: string, situacao: string)
 export async function criarAnimais(prisma: any, especies: any[], pastosBase: any[]) {
   const pastosAtivos = pastosBase.filter((p) => p.status === 'ATIVO');
 
-  for (const esp of especies) {
+  for (const esp of especies.filter((e) => e.qtdAnimais > 0)) {
     console.log(`🐄 Criando animais de ${esp.nome}...`);
 
     for (let i = 1; i <= esp.qtdAnimais; i++) {

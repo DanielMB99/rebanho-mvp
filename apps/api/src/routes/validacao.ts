@@ -42,7 +42,18 @@ export function lerDinheiro(valor: unknown, campo: string): string | null {
   return texto;
 }
 
-export function lerRegistro(corpo: any): { registro: string; quantidade: number } {
+export function lerRegistro(
+  corpo: any,
+  registroPadrao: string
+): { registro: string; quantidade: number } {
+  // Espécie de abelha: um registro por colmeia, porque cada uma tem a sua rainha
+  if (registroPadrao === 'COLMEIA') {
+    if (Number(corpo.quantidade ?? 1) !== 1) {
+      throw new ErroValidacao('Cadastre uma colmeia por registro: cada uma tem a sua rainha.');
+    }
+    if (!corpo.racaId) throw new ErroValidacao('Informe a espécie de abelha da colmeia.');
+    return { registro: 'COLMEIA', quantidade: 1 };
+  }
   const registro = String(corpo.registro || 'INDIVIDUAL').toUpperCase();
   if (registro === 'INDIVIDUAL') return { registro, quantidade: 1 };
   if (registro !== 'GRUPO') {
