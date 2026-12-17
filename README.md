@@ -53,6 +53,14 @@ Não use `prisma db push`: ele altera o banco sem registrar a mudança. Um banco
 docker compose run --rm --no-deps migrate node_modules/.bin/prisma migrate resolve --applied 20261217000000_inicial
 ```
 
+## Regras do rebanho
+
+- **Peso:** vem da pesagem mais recente. Há no máximo uma pesagem por animal e dia; repetir a data corrige a anterior.
+- **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque) ou colmeias, com `quantidade` e peso médio por cabeça.
+- **Contagens:** dashboards e pastos contam cabeças, não registros.
+- **Lote e ciclo:** cada animal está em no máximo um de cada por vez. Encerrados não recebem animais.
+- **Categoria:** não separa macho e fêmea; o sexo tem campo próprio.
+
 ## Commits
 
 Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-beta.4/), em português.
@@ -72,6 +80,7 @@ apps/web/src/components/
 | Módulo | Estado |
 |---|---|
 | Animais, pastos, movimentação, dashboards | Implementado |
+| Pesagens, lotes, ciclos, registro em grupo, compra do animal | Implementado |
 | Espécies, raças, categorias, formulário por espécie | Implementado |
 | Fazenda, usuários, unidades de medida | Implementado |
 | Lixeira de animais e pastos | Implementado; a limpeza após 90 dias ainda não é iniciada |
