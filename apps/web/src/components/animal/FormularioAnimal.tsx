@@ -39,6 +39,16 @@ const CAMPOS_ESPECIAIS = new Set(['racaId', 'categoriaId', 'pastoId']);
 // Na edição o peso vem do histórico de pesagens, na tela do animal
 const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
 
+// Configurações salvas podem trazer um campo fixo de seleção sem as opções
+// (ex.: situação). Nesse caso usa as do formulário padrão.
+function comOpcoes(campo: CampoConfig): CampoConfig {
+  if (campo.tipo !== 'selecao' || campo.opcoes?.length) return campo;
+  const padrao = camposFixosFallback.secoes
+    .flatMap((s) => s.campos as CampoConfig[])
+    .find((c) => c.id === campo.id);
+  return padrao?.opcoes?.length ? { ...campo, opcoes: padrao.opcoes } : campo;
+}
+
 // ==========================================
 // COMPONENTE
 // ==========================================
@@ -245,7 +255,7 @@ export default function FormularioAnimal({
                   return (
                     <CampoDinamico
                       key={campo.id}
-                      campo={campo}
+                      campo={comOpcoes(campo)}
                       valor={valores[campo.id]}
                       onChange={(v) => setValor(campo.id, v)}
                     />
