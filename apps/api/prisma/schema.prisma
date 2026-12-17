@@ -22,6 +22,9 @@ model Especie {
   ordem            Int         @default(0)   // <-- NOVO: ordem de exibição (abas e cards)
   formularioConfig Json?
   registroPadrao   String      @default("INDIVIDUAL") // INDIVIDUAL, GRUPO ou COLMEIA
+  unidadePeso      String?     // KG ou ARROBA; vazio = a unidade geral de Configurações
+  unidadeArea      String?     // HECTARE, KM2 ou M2; vazio = a unidade geral
+  valorPorKg       Decimal?    @db.Decimal(14, 2)
   createdAt        DateTime    @default(now())
   deletado         Boolean     @default(false)
   deletadoEm       DateTime?
@@ -53,9 +56,10 @@ model Raca {
 
 // Tabela de Categorias Zootécnicas (Vinculada a uma Espécie)
 model Categoria {
-  id        String   @id
-  nome      String
-  especieId String
+  id         String   @id
+  nome       String
+  especieId  String
+  valorPorKg Decimal? @db.Decimal(14, 2) // vazio = o valor da espécie
   createdAt DateTime @default(now())
 
   deletado  Boolean  @default(false)
@@ -119,6 +123,10 @@ model Animal {
   // Compra (valor total pago pelo registro). Vazio para nascido na fazenda.
   dataCompra       DateTime? @db.Date
   valorCompra      Decimal?  @db.Decimal(14, 2)
+
+  // Ajuste manual sobre peso × valor por kg (ex.: genética)
+  valorAgregado       Decimal? @db.Decimal(14, 2)
+  motivoValorAgregado String?
 
   // NOVO: campos personalizados do formularioConfig (custom_*)
   dadosExtras      Json?

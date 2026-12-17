@@ -16,6 +16,8 @@ import {
   valoresIniciais,
 } from './formularioHelpers';
 import { API_URL } from '@/utils/api';
+import { pesoParaKg, rotuloPeso } from '@/utils/unidades';
+import { useUnidades } from '../../contexts/UnidadesContext';
 
 // ==========================================
 // TIPOS
@@ -30,6 +32,8 @@ type FormularioAnimalProps = {
   formularioConfig?: any | null;
   animalInicial?: any | null;
   registroPadrao?: string;
+  unidadePeso?: string | null; // da espécie; vazio segue a unidade geral
+  unidadeArea?: string | null;
   onSucesso: (animal: any) => void;
   onCancelar?: () => void;
 };
@@ -56,6 +60,13 @@ function comOpcoes(campo: CampoConfig): CampoConfig {
   return padrao?.opcoes?.length ? { ...campo, opcoes: padrao.opcoes } : campo;
 }
 
+// "Peso (kg)" vira "Peso (@)" quando a unidade é arroba
+function comUnidade(campo: CampoConfig, unidade: string): CampoConfig {
+  if (unidade !== 'ARROBA') return campo;
+  const nome = (campo.label || 'Peso').replace(/\s*\(kg\)/i, '');
+  return { ...campo, label: `${nome} (${rotuloPeso(unidade)})`, placeholder: 'EX: 18.5', validacao: { min: 0, passo: 0.01 } };
+}
+
 // ==========================================
 // COMPONENTE
 // ==========================================
@@ -69,9 +80,14 @@ export default function FormularioAnimal({
   formularioConfig,
   animalInicial,
   registroPadrao,
+  unidadePeso,
+  unidadeArea,
   onSucesso,
   onCancelar,
 }: FormularioAnimalProps) {
+  const { unidadePeso: unidadeGeral } = useUnidades();
+  const unidadeDoPeso = unidadePeso || unidadeGeral;
+
   // Usa o config da espécie se tiver seções/campos; senão, fallback
   const config = useMemo(() => {
     const temConfigValido =
@@ -173,7 +189,7 @@ export default function FormularioAnimal({
         categoriaId: valores['categoriaId'] || null,
         situacao: valores['situacao'] || 'SAUDÁVEL',
         ...(modo === 'cadastro' && {
-          peso: valores['peso'] !== '' ? valores['peso'] : null,
+          peso: valores['peso'] !== '' ? pesoParaKg(valores['peso'], unidadeDoPeso) : null,
           dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
         }),
         registro: valores['registro'],
@@ -262,6 +278,7 @@ export default function FormularioAnimal({
                         categorias={categorias}
                         pastosCompativeis={pastosCompativeis}
                         rotuloSemPasto={rotuloSemPasto}
+                        unidadeArea={unidadeArea}
                       />
                     );
                   }
@@ -269,7 +286,7 @@ export default function FormularioAnimal({
                   return (
                     <CampoDinamico
                       key={campo.id}
-                      campo={comOpcoes(campo)}
+                      campo={campo.id === 'peso' ? comUnidade(campo, unidadeDoPeso) : comOpcoes(campo)}
                       valor={valores[campo.id]}
                       onChange={(v) => setValor(campo.id, v)}
                     />

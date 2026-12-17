@@ -4,9 +4,12 @@
 // IMPORTAÇÕES
 // ==========================================
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
+import AlternarVisao, { Visao } from '../../../../components/AlternarVisao';
 import TabelaAnimais from './TabelaAnimais';
+import CardAnimais from './CardAnimais';
+import ModalDetalhesAnimal from './ModalDetalhesAnimal';
 import { ROTULOS_SEM_PASTO_PADRAO } from './helpers';
 import { API_URL } from '@/utils/api';
 import { nomeNoPlural } from '@/utils/especies';
@@ -16,10 +19,9 @@ import { nomeNoPlural } from '@/utils/especies';
 // ==========================================
 export default function ListaAnimais() {
   const params = useParams();
-  const router = useRouter();
   const especie = (params.especie as string).toUpperCase();
 
-  const { formatarPeso } = useUnidades();
+  const { formatarPesoEspecie } = useUnidades();
 
   // ==========================================
   // ESTADOS
@@ -29,6 +31,10 @@ export default function ListaAnimais() {
   const [busca, setBusca] = useState('');
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [especieDados, setEspecieDados] = useState<any | null>(null);
+  const [visao, setVisao] = useState<Visao>('tabela');
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const formatarPeso = (kg: number | null | undefined) =>
+    formatarPesoEspecie(kg, especieDados?.unidadePeso);
   const [rotuloSemPasto, setRotuloSemPasto] = useState<string>(
     ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO'
   );
@@ -143,7 +149,9 @@ export default function ListaAnimais() {
             {textos.titulo}
           </h2>
 
-          <div className="flex flex-wrap gap-3 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <AlternarVisao visao={visao} onMudar={setVisao} />
+
             <select
               className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
               value={filtroStatus}
@@ -172,23 +180,30 @@ export default function ListaAnimais() {
           </div>
         </div>
 
-        {/* TABELA (componente separado) */}
+        {visao === 'cards' ? (
+          <CardAnimais
+            animais={animaisFiltrados}
+            onAbrir={setAbertoId}
+            formatarPeso={formatarPeso}
+            rotuloSemPasto={rotuloSemPasto}
+            formularioConfig={especieDados?.formularioConfig}
+          />
+        ) : (
         <TabelaAnimais
           animais={animaisFiltrados}
           selecionados={selecionados}
           onToggleSelecao={toggleSelecao}
           onToggleTodos={toggleTodos}
-          onCliqueDuplo={(animal) =>
-            router.push(`/rebanho/${params.especie}/${animal.id}`)
-          }
+          onCliqueDuplo={(animal) => setAbertoId(animal.id)}
           formatarPeso={formatarPeso}
           rotuloSemPasto={rotuloSemPasto}
           registro={registro}
           formularioConfig={especieDados?.formularioConfig}
         />
+        )}
 
         {/* RODAPÉ DE EXCLUSÃO EM MASSA */}
-        {selecionados.length > 0 && (
+        {selecionados.length > 0 && visao === 'tabela' && (
           <div className="p-4 bg-red-50 border-t border-red-200 flex justify-between items-center animate-fade-in">
             <span className="text-sm font-medium text-red-800">
               {selecionados.length} {textos.itens} na seleção
@@ -202,6 +217,15 @@ export default function ListaAnimais() {
           </div>
         )}
       </div>
+
+      {abertoId && especieDados && (
+        <ModalDetalhesAnimal
+          animalId={abertoId}
+          especie={especieDados}
+          onFechar={() => setAbertoId(null)}
+          onAtualizado={carregarAnimais}
+        />
+      )}
     </div>
   );
 }

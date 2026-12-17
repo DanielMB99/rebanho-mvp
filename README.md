@@ -71,6 +71,8 @@ docker compose run --rm api node_modules/.bin/tsx src/auth/redefinirSenha.ts ema
 - **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque), com `quantidade` e peso médio por cabeça, sem apelido nem sexo. `COLMEIA` é uma colônia de abelhas e vale para a espécie inteira.
 - **Padrão por espécie:** aves e peixes começam como `GRUPO`, abelhas são `COLMEIA` e as demais, `INDIVIDUAL`. Muda em Configurações > Animais > Formulário. Aves ou peixes monitorados um a um podem ser cadastrados como `INDIVIDUAL`.
 - **Contagens:** dashboards e pastos contam cabeças, não registros.
+- **Área por espécie:** um pasto com várias espécies divide a área igualmente entre elas. No painel geral vale a área real.
+- **Unidades:** o banco guarda quilos e hectares. A unidade geral fica em Configurações > Unidades e cada espécie pode ter a sua em Configurações > Animais > Unidades.
 - **Taxa de lotação:** peso vivo ÷ 450 kg (uma UA) ÷ hectares dos pastos ativos, sem vendidos, mortos e transferidos. Animal sem peso não entra.
 - **Lote e ciclo:** cada animal está em no máximo um de cada por vez. Encerrados não recebem animais.
 - **Categoria:** não separa macho e fêmea; o sexo tem campo próprio.

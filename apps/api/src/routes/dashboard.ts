@@ -25,23 +25,22 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       const { especie } = req.query;
 
       const filtroAnimal: any = { deletado: false };
-      const filtroPasto: any = { status: 'ATIVO', deletado: false };
-
-      if (especie) {
-        filtroAnimal.especieId = String(especie).toUpperCase();
-        filtroPasto.especies = { some: { id: String(especie).toUpperCase() } };
-      }
+      const especieId = especie ? String(especie).toUpperCase() : null;
+      if (especieId) filtroAnimal.especieId = especieId;
 
       const contadores = await contarStatusESituacao(prisma, filtroAnimal);
 
+      // Com espécie, só a parte dela nos pastos divididos; sem espécie, a área real
+      const areaPorEspecie = await calcularAreaPorEspecie(prisma);
       const pastosAtivos = await prisma.pasto.findMany({
-        where: filtroPasto,
+        where: { status: 'ATIVO', deletado: false },
         select: { hectares: true },
       });
-      const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
+      const areaOcupada = especieId
+        ? (areaPorEspecie.find((e) => e.id === especieId)?.area ?? 0)
+        : pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
       const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
 
-      const areaPorEspecie = await calcularAreaPorEspecie(prisma);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
       const pesoMedioPorEspecie = await calcularPesoMedioPorEspecie(prisma, {
         especieId: filtroAnimal.especieId,
@@ -75,15 +74,8 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       const filtroAnimal = { especieId: especie, deletado: false };
       const contadores = await contarStatusESituacao(prisma, filtroAnimal);
 
-      const pastos = await prisma.pasto.findMany({
-        where: {
-          status: 'ATIVO',
-          deletado: false,
-          especies: { some: { id: especie } },
-        },
-        select: { hectares: true },
-      });
-      const areaOcupada = pastos.reduce((acc, p) => acc + p.hectares, 0);
+      const areas = await calcularAreaPorEspecie(prisma);
+      const areaOcupada = areas.find((e) => e.id === especie)?.area ?? 0;
       const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
 
       const categorias = await calcularCategorias(prisma, especie);

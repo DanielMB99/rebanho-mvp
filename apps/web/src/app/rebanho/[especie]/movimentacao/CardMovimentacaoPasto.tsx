@@ -5,7 +5,7 @@
 // ==========================================
 import { useMemo, useState } from 'react';
 import { X, MoveRight, AlertCircle, AlertTriangle, Warehouse } from 'lucide-react';
-import AreaFormatada from '../../../../components/AreaFormatada';
+import { useUnidades } from '../../../../contexts/UnidadesContext';
 
 // ==========================================
 // REGRA DE COMPATIBILIDADE PASTO x SITUAÇÃO
@@ -31,11 +31,13 @@ function pastoCompativelComSituacao(pasto: any, situacao: string): boolean {
 export default function CardMovimentacaoPasto({
   pastos,
   animais,
+  unidadeArea,
   onFechar,
   onMoverPasto,
 }: {
   pastos: any[];
   animais: any[];
+  unidadeArea?: string | null;
   onFechar: () => void;
   onMoverPasto: (pastoOrigemId: string, pastoDestinoId: string) => Promise<void>;
 }) {
@@ -43,12 +45,12 @@ export default function CardMovimentacaoPasto({
   const [pastoDestino, setPastoDestino] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
+  const { formatarAreaEspecie } = useUnidades();
 
   const animaisNoPastoOrigem = pastoOrigem
     ? animais.filter((a) => a.pastoId === pastoOrigem)
     : [];
 
-  // Situações únicas no pasto de origem
   const situacoesOrigem = useMemo(
     () => Array.from(new Set(animaisNoPastoOrigem.map((a) => String(a.situacao || '').toUpperCase()))),
     [animaisNoPastoOrigem]
@@ -56,7 +58,6 @@ export default function CardMovimentacaoPasto({
 
   const situacoesMistas = situacoesOrigem.length > 1;
 
-  // Pastos de destino compatíveis (se origem não for mista)
   const pastosDestinoCompativeis = useMemo(() => {
     if (!pastoOrigem || situacoesMistas) return [];
     const sit = situacoesOrigem[0] || '';
@@ -148,7 +149,7 @@ export default function CardMovimentacaoPasto({
               <option value="">Selecione o pasto de origem...</option>
               {pastos.map((p: any) => (
                 <option key={p.id} value={p.id}>
-                  {p.nome} — {p.finalidade} ({<AreaFormatada areaHa={p.hectares} />})
+                  {p.nome} — {p.finalidade} ({formatarAreaEspecie(p.hectares, unidadeArea)})
                 </option>
               ))}
             </select>
@@ -196,7 +197,7 @@ export default function CardMovimentacaoPasto({
               <option value="">Selecione o pasto de destino...</option>
               {pastosDestinoCompativeis.map((p: any) => (
                 <option key={p.id} value={p.id}>
-                  {p.nome} — {p.finalidade} ({<AreaFormatada areaHa={p.hectares} />})
+                  {p.nome} — {p.finalidade} ({formatarAreaEspecie(p.hectares, unidadeArea)})
                 </option>
               ))}
             </select>
@@ -209,7 +210,7 @@ export default function CardMovimentacaoPasto({
             )}
           </div>
 
-          {/* Animais que já estão no pasto de destino */}
+          {/* Animais no pasto de destino */}
           {pastoDestino && (
             <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
               <p className="text-xs text-gray-500 font-medium uppercase mb-2">

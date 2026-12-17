@@ -4,11 +4,11 @@
 // HISTÓRICO DE PESAGENS DO ANIMAL
 // ==========================================
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { AlertCircle, Plus, Scale, Trash2 } from 'lucide-react';
-import PesoFormatado from '../../../../components/PesoFormatado';
+import { useUnidades } from '../../../../contexts/UnidadesContext';
 import { API_URL } from '@/utils/api';
 import { formatarData, hojeLocal } from '@/utils/datas';
+import { pesoParaKg, rotuloPeso } from '@/utils/unidades';
 
 const UM_DIA = 24 * 60 * 60 * 1000;
 
@@ -19,8 +19,13 @@ function ganhoDiario(atual: any, anterior: any): number | null {
   return dias > 0 ? (atual.peso - anterior.peso) / dias : null;
 }
 
-export default function PainelPesagens({ animal }: { animal: any }) {
-  const router = useRouter();
+export default function PainelPesagens({ animal, unidadePeso, onAtualizado }: {
+  animal: any;
+  unidadePeso?: string | null;
+  onAtualizado: () => void;
+}) {
+  const { unidadePeso: unidadeGeral, formatarPesoEspecie } = useUnidades();
+  const unidade = unidadePeso || unidadeGeral;
   const pesagens: any[] = animal.pesagens || [];
   const [data, setData] = useState(hojeLocal);
   const [peso, setPeso] = useState('');
@@ -36,7 +41,7 @@ export default function PainelPesagens({ animal }: { animal: any }) {
         const corpo = await res.json().catch(() => ({}));
         throw new Error(corpo.error || 'Erro ao salvar pesagem.');
       }
-      router.refresh();
+      onAtualizado();
       return true;
     } catch (error: any) {
       setErro(error.message || 'Erro ao salvar pesagem.');
@@ -54,7 +59,7 @@ export default function PainelPesagens({ animal }: { animal: any }) {
     const ok = await enviar('', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data, peso }),
+      body: JSON.stringify({ data, peso: pesoParaKg(peso, unidade) }),
     });
     if (ok) setPeso('');
   };
@@ -88,7 +93,7 @@ export default function PainelPesagens({ animal }: { animal: any }) {
           />
         </label>
         <label className="text-xs font-semibold text-gray-600 uppercase">
-          {animal.registro === 'GRUPO' ? 'Peso médio por cabeça (kg)' : 'Peso (kg)'}
+          {animal.registro === 'GRUPO' ? 'Peso médio por cabeça' : 'Peso'} ({rotuloPeso(unidade)})
           <input
             type="number"
             required
@@ -127,7 +132,7 @@ export default function PainelPesagens({ animal }: { animal: any }) {
                 return (
                   <tr key={p.id}>
                     <td className="p-3">{formatarData(p.data)}</td>
-                    <td className="p-3 font-medium"><PesoFormatado pesoKg={p.peso} /></td>
+                    <td className="p-3 font-medium">{formatarPesoEspecie(p.peso, unidadePeso)}</td>
                     <td className={`p-3 ${ganho !== null && ganho < 0 ? 'text-red-700 font-bold' : ''}`}>
                       {ganho === null
                         ? '-'

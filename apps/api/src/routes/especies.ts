@@ -219,12 +219,25 @@ export default function especiesRoutes(prisma: PrismaClient) {
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const { icone, formularioConfig, ordem, registroPadrao } = req.body;
+      const { icone, formularioConfig, ordem, registroPadrao, unidadePeso, unidadeArea } = req.body;
 
       const data: any = {};
       if (icone !== undefined) data.icone = icone;
       if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
       if (ordem !== undefined) data.ordem = Number(ordem) || 0;
+      // Vazio volta a seguir a unidade geral
+      if (unidadePeso !== undefined) {
+        if (unidadePeso && !['KG', 'ARROBA'].includes(unidadePeso)) {
+          return res.status(400).json({ error: 'Unidade de peso deve ser KG ou ARROBA.' });
+        }
+        data.unidadePeso = unidadePeso || null;
+      }
+      if (unidadeArea !== undefined) {
+        if (unidadeArea && !['HECTARE', 'KM2', 'M2'].includes(unidadeArea)) {
+          return res.status(400).json({ error: 'Unidade de área deve ser HECTARE, KM2 ou M2.' });
+        }
+        data.unidadeArea = unidadeArea || null;
+      }
       if (registroPadrao !== undefined) {
         if (!['INDIVIDUAL', 'GRUPO', 'COLMEIA'].includes(registroPadrao)) {
           return res.status(400).json({ error: 'Registro padrão deve ser INDIVIDUAL, GRUPO ou COLMEIA.' });

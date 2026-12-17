@@ -49,7 +49,8 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
       const nome = esp.nomes[(i - 1) % esp.nomes.length];
       const brinco = `${esp.prefixoBrinco}${String(i).padStart(3, '0')}`;
       const raca = escolher(esp.racas);
-      const categoria = escolher<string>(esp.categorias);
+      // BRU é exclusiva do animal 0717
+      const categoria = escolher<string>(esp.categorias.filter((c: string) => c !== 'BRU'));
 
       const situacaoObj = escolher(situacoesAnimais);
       const isInativo = situacaoObj.status === 'INATIVO';

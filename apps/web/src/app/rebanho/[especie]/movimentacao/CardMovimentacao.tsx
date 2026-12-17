@@ -5,8 +5,7 @@
 // ==========================================
 import { useMemo, useState } from 'react';
 import { X, MoveRight, MapPin, Scale, AlertCircle, AlertTriangle } from 'lucide-react';
-import AreaFormatada from '../../../../components/AreaFormatada';
-import PesoFormatado from '../../../../components/PesoFormatado';
+import { useUnidades } from '../../../../contexts/UnidadesContext';
 
 // ==========================================
 // REGRA DE COMPATIBILIDADE PASTO x SITUAÇÃO
@@ -33,20 +32,24 @@ export default function CardMovimentacao({
   animal,
   pastos,
   animais,
+  unidadePeso,
+  unidadeArea,
   onFechar,
   onMover,
 }: {
   animal: any;
   pastos: any[];
   animais: any[];
+  unidadePeso?: string | null;
+  unidadeArea?: string | null;
   onFechar: () => void;
   onMover: (animalId: string, pastoDestinoId: string) => Promise<void>;
 }) {
   const [pastoDestino, setPastoDestino] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
+  const { formatarPesoEspecie, formatarAreaEspecie } = useUnidades();
 
-  // Pastos compatíveis com a situação do animal
   const pastosCompativeis = useMemo(
     () => pastos.filter((p) => pastoCompativelComSituacao(p, animal.situacao)),
     [pastos, animal.situacao]
@@ -118,7 +121,7 @@ export default function CardMovimentacao({
               <p className="text-xs text-gray-500 font-medium uppercase mb-1">Peso</p>
               <p className="text-sm font-bold text-gray-900 flex items-center gap-1">
                 <Scale size={14} className="text-[#2d6a4f]" />
-                <PesoFormatado pesoKg={animal.peso} />
+                {formatarPesoEspecie(animal.peso, unidadePeso)}
               </p>
             </div>
           </div>
@@ -144,7 +147,7 @@ export default function CardMovimentacao({
               <option value="">Selecione um pasto...</option>
               {pastosCompativeis.map((p: any) => (
                 <option key={p.id} value={p.id}>
-                  {p.nome} — {p.finalidade} ({<AreaFormatada areaHa={p.hectares} />})
+                  {p.nome} — {p.finalidade} ({formatarAreaEspecie(p.hectares, unidadeArea)})
                 </option>
               ))}
             </select>
