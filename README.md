@@ -28,7 +28,7 @@ Abra http://localhost:3000/inicial.
 | `web` | Next.js 16, React 19, Tailwind 4 | `127.0.0.1:3000` |
 | `api` | Express 5, Prisma 7, executada com tsx | `127.0.0.1:3333` |
 | `db` | PostgreSQL 17, dados no volume `db-data` | `127.0.0.1:5432` |
-| `migrate` | Aplica `schema.prisma` com `prisma db push` e termina | não publica porta |
+| `migrate` | Aplica as migrations pendentes e termina | não publica porta |
 | `seed` | Dados de demonstração, só sob demanda | não publica porta |
 
 O navegador chama `/api/*` no próprio `web`, que repassa para a `api`. A URL base fica em `apps/web/src/utils/api.ts` e o repasse em `apps/web/next.config.ts`. `API_INTERNAL_URL` é gravada no build do `web`; se mudar, reconstrua a imagem.
@@ -37,12 +37,32 @@ O navegador chama `/api/*` no próprio `web`, que repassa para a `api`. A URL ba
 
 As imagens têm tag exata nos Dockerfiles e no `compose.yaml`. Os pacotes npm são instalados com `npm ci`, que segue o `package-lock.json` de cada app.
 
+## Mudanças no banco
+
+Toda alteração no `schema.prisma` precisa de uma migration versionada. Com o banco do Compose no ar:
+
+```bash
+cd apps/api
+cp -n .env.example .env && npm ci
+npx prisma migrate dev --name descricao_curta
+```
+
+Não use `prisma db push`: ele altera o banco sem registrar a mudança. Um banco criado com ele antes das migrations precisa ser marcado uma vez:
+
+```bash
+docker compose run --rm --no-deps migrate node_modules/.bin/prisma migrate resolve --applied 20261217000000_inicial
+```
+
+## Commits
+
+Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-beta.4/), em português.
+
 ## Estrutura
 
 ```
 apps/api/src/routes/    rotas REST
 apps/api/src/cron/      limpeza da lixeira (ainda não é iniciada)
-apps/api/prisma/        schema, seed e scripts avulsos de ajuste de dados
+apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
 apps/web/src/components/
 ```
@@ -54,7 +74,7 @@ apps/web/src/components/
 | Animais, pastos, movimentação, dashboards | Implementado |
 | Espécies, raças, categorias, formulário por espécie | Implementado |
 | Fazenda, usuários, unidades de medida | Implementado |
-| Lixeira | Tela pronta; as rotas que ela chama não existem na API |
+| Lixeira de animais e pastos | Implementado; a limpeza após 90 dias ainda não é iniciada |
 | Login e permissões | Não existe; a API é aberta |
 | Sanidade, genealogia, financeiro por espécie | Tela "em breve" |
 | Plantação, maquinário, financeiro, funcionários | Tabela no banco e tela "em breve", sem API |
