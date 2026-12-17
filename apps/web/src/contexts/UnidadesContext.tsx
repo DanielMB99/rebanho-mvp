@@ -60,7 +60,9 @@ export function UnidadesProvider({ children }: { children: ReactNode }) {
     if (pesoKg === null || pesoKg === undefined) return '-';
     
     if (unidadePeso === 'KG') {
-      return `${pesoKg.toFixed(1)} kg`;
+      // Aves e peixes pesam pouco: abaixo de 10 kg mostra até 3 casas (0.74, 0.01)
+      const casas = pesoKg < 10 ? Math.max(1, (String(Number(pesoKg.toFixed(3))).split('.')[1] || '').length) : 1;
+      return `${pesoKg.toFixed(casas)} kg`;
     } else {
       // 1 arroba = 15 kg (para bovinos)
       const arrobas = pesoKg / 15;
