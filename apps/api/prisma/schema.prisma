@@ -32,6 +32,7 @@ model Especie {
   pastos           Pasto[]     @relation("PastoEspecies")
   lotes            Lote[]
   ciclos           Ciclo[]
+  cadeias          Cadeia[]
 }
 
 // Tabela de Raças (Vinculada a uma Espécie)
@@ -143,6 +144,7 @@ model Animal {
   ciclo            Ciclo?    @relation(fields: [cicloId], references: [id])
 
   pesagens         Pesagem[]
+  parcelasCusto    ParcelaCusto[]
 }
 
 // Histórico de peso. Animal.peso e Animal.dataUltimaPesagem repetem a mais recente.
@@ -190,6 +192,80 @@ model Ciclo {
   deletadoEm  DateTime?
 
   animais     Animal[]
+}
+
+// ==========================================
+// CUSTOS: CADEIAS, DESPESAS E RATEIO
+// ==========================================
+
+// Produto do negócio (boi gordo, leite, soja) e o que pode entrar no custo dele.
+// Com espécie, o custo chega a cada animal; sem espécie é lavoura.
+model Cadeia {
+  id          String    @id @default(cuid())
+  nome        String
+  especieId   String?
+  especie     Especie?  @relation(fields: [especieId], references: [id])
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  itens       ItemCadeia[]   @relation("ItensDaCadeia")
+  abastece    ItemCadeia[]   @relation("OrigemDoItem")
+  parcelas    ParcelaCusto[]
+}
+
+model ItemCadeia {
+  id             String    @id @default(cuid())
+  cadeiaId       String
+  cadeia         Cadeia    @relation("ItensDaCadeia", fields: [cadeiaId], references: [id])
+  nome           String
+  classe         String    @default("INSUMO") // INSUMO, PRODUCAO_PROPRIA, MAO_DE_OBRA, MAQUINA, SERVICO
+  rateioPadrao   String    @default("IGUAL")  // IGUAL, POR_PESO, POR_CONSUMO, MANUAL
+
+  // Só em PRODUCAO_PROPRIA: cadeia que produz este item (ex.: silagem)
+  cadeiaOrigemId String?
+  cadeiaOrigem   Cadeia?   @relation("OrigemDoItem", fields: [cadeiaOrigemId], references: [id])
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
+
+  parcelas       ParcelaCusto[]
+}
+
+// A soma das parcelas é sempre igual a "valor"
+model Despesa {
+  id          String    @id @default(cuid())
+  descricao   String
+  data        DateTime  @db.Date
+  valor       Decimal   @db.Decimal(14, 2)
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  parcelas    ParcelaCusto[]
+
+  @@index([data])
+}
+
+// Sem cadeia = gasto geral da fazenda. Com cadeia e sem animal = lavoura.
+model ParcelaCusto {
+  id          String      @id @default(cuid())
+  despesaId   String
+  despesa     Despesa     @relation(fields: [despesaId], references: [id], onDelete: Cascade)
+  cadeiaId    String?
+  cadeia      Cadeia?     @relation(fields: [cadeiaId], references: [id], onDelete: Restrict)
+  itemId      String?
+  item        ItemCadeia? @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  animalId    String?
+  animal      Animal?     @relation(fields: [animalId], references: [id], onDelete: Restrict)
+  rateio      String?
+  valor       Decimal     @db.Decimal(14, 2)
+
+  @@index([despesaId])
+  @@index([cadeiaId])
+  @@index([animalId])
 }
 
 // ==========================================
