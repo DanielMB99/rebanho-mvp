@@ -162,7 +162,8 @@ export default function animaisRoutes(prisma: PrismaClient) {
         return res.status(400).json({ error: 'Espécie não encontrada.' });
       }
       const registro = lerRegistro(req.body, especie.registroPadrao);
-      const ehColmeia = registro.registro === 'COLMEIA';
+      // Apelido e sexo são de um animal, não de um grupo ou colmeia
+      const ehIndividual = registro.registro === 'INDIVIDUAL';
       const compra = lerCompra(req.body);
       const pesoInicial = peso ? lerPeso(peso) : null;
       const dataPesagem = dataUltimaPesagem
@@ -176,11 +177,11 @@ export default function animaisRoutes(prisma: PrismaClient) {
           loteId: loteId || null,
           cicloId: cicloId || null,
           identificacao: brincoFormatado,
-          nome: nome && !ehColmeia ? nome.toUpperCase() : null,
+          nome: nome && ehIndividual ? nome.toUpperCase() : null,
           especieId,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
-          sexo: sexo && !ehColmeia ? sexo.toUpperCase() : null,
+          sexo: sexo && ehIndividual ? sexo.toUpperCase() : null,
           peso: pesoInicial,
           dataUltimaPesagem: pesoInicial ? dataPesagem : null,
           pesagens: pesoInicial
@@ -256,7 +257,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
       const registro =
         req.body.registro !== undefined ? lerRegistro(req.body, atual.especie.registroPadrao) : null;
-      const ehColmeia = (registro ?? atual).registro === 'COLMEIA';
+      const ehIndividual = (registro ?? atual).registro === 'INDIVIDUAL';
 
       // O peso não é alterado aqui: ele vem do histórico de pesagens.
       // Campos ausentes no corpo mantêm o valor atual.
@@ -270,10 +271,10 @@ export default function animaisRoutes(prisma: PrismaClient) {
           loteId: loteId === undefined ? undefined : loteId || null,
           cicloId: cicloId === undefined ? undefined : cicloId || null,
           identificacao: brincoFormatado,
-          nome: nome && !ehColmeia ? nome.toUpperCase() : null,
+          nome: nome && ehIndividual ? nome.toUpperCase() : null,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
-          sexo: sexo && !ehColmeia ? sexo.toUpperCase() : null,
+          sexo: sexo && ehIndividual ? sexo.toUpperCase() : null,
           dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
           origem: origem ? origem.toUpperCase() : null,
           origemVendedor: origemVendedor ? origemVendedor.toUpperCase() : null,

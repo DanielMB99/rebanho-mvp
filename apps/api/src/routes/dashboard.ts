@@ -10,6 +10,7 @@ import {
   calcularPesoMedioPorEspecie,
   calcularCategorias,
   calcularPesos,
+  calcularTaxaLotacao,
   cabecasPorPasto,
 } from './dashboardHelpers';
 
@@ -38,8 +39,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
         select: { hectares: true },
       });
       const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
 
       const areaPorEspecie = await calcularAreaPorEspecie(prisma);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
@@ -84,8 +84,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
         select: { hectares: true },
       });
       const areaOcupada = pastos.reduce((acc, p) => acc + p.hectares, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
 
       const categorias = await calcularCategorias(prisma, especie);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
@@ -121,8 +120,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
         select: { hectares: true },
       });
       const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroGeral, areaOcupada);
 
       const areaPorEspecie = await calcularAreaPorEspecie(prisma);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroGeral);

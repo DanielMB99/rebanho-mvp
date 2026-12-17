@@ -18,8 +18,12 @@ export function resumirPesos(animais: AnimalPeso[]) {
     total += a.peso * a.quantidade;
     cabecas += a.quantidade;
   }
-  // Uma casa, meio para cima; o toFixed descarta o resíduo binário (18.499999 -> 18.5)
-  const arredondar = (v: number) => Math.round(Number((v * 10).toFixed(6))) / 10;
+  // Meio para cima; o toFixed descarta o resíduo binário (18.499999 -> 18.5).
+  // Abaixo de 10 kg guarda três casas: um alevino de 10 g não pode virar zero.
+  const arredondar = (v: number) => {
+    const fator = v < 10 ? 1000 : 10;
+    return Math.round(Number((v * fator).toFixed(6))) / fator;
+  };
   return {
     cabecas,
     pesoTotal: arredondar(total),
@@ -34,6 +38,20 @@ export async function calcularPesos(prisma: PrismaClient, filtroAnimal: any) {
       select: { peso: true, quantidade: true },
     })
   );
+}
+
+// Taxa de lotação em UA/ha. Uma UA (unidade animal) são 450 kg de peso vivo.
+// Vendidos, mortos e transferidos não ocupam pasto.
+const KG_POR_UA = 450;
+
+export async function calcularTaxaLotacao(
+  prisma: PrismaClient,
+  filtroAnimal: any,
+  hectares: number
+): Promise<string | number> {
+  if (hectares <= 0) return 0;
+  const { pesoTotal } = await calcularPesos(prisma, { ...filtroAnimal, status: { not: 'INATIVO' } });
+  return (pesoTotal / KG_POR_UA / hectares).toFixed(2);
 }
 
 // Cabeças em cada pasto (pastoId -> total)

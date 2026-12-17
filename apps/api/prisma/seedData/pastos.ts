@@ -23,8 +23,13 @@ export const pastosBase = [
   { id: 'FAZENDINHA', nome: 'FAZENDINHA', hectares: 21.1, situacao: 'BLOQUEADO', status: 'BLOQUEADO', tipo: 'MULTICULTURA', finalidade: 'ATIVO', especies: ['SUINO', 'CAPRINO'] },
 
   // ---------- Pastos das espécies adicionais (ATIVO) ----------
-  { id: 'PASTO DAS AVES', nome: 'PASTO DAS AVES', hectares: 3.0, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['AVES'] },
-  { id: 'PASTO DOS PEIXES', nome: 'PASTO DOS PEIXES', hectares: 2.5, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['PEIXES'] },
+  { id: 'GALPÃO 1', nome: 'GALPÃO 1', hectares: 0.2, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['AVES'] },
+  { id: 'GALPÃO 2', nome: 'GALPÃO 2', hectares: 0.2, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['AVES'] },
+  { id: 'GALPÃO 3', nome: 'GALPÃO 3', hectares: 0.15, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['AVES'] },
+  { id: 'TANQUE 1', nome: 'TANQUE 1', hectares: 0.4, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['PEIXES'] },
+  { id: 'TANQUE 2', nome: 'TANQUE 2', hectares: 0.4, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['PEIXES'] },
+  { id: 'TANQUE 3', nome: 'TANQUE 3', hectares: 0.3, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['PEIXES'] },
+  { id: 'BERÇÁRIO', nome: 'BERÇÁRIO', hectares: 0.05, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['PEIXES'] },
   { id: 'PASTO DAS ABELHAS', nome: 'PASTO DAS ABELHAS', hectares: 4.0, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['ABELHAS'] },
   { id: 'PASTO DOS BUBALINOS', nome: 'PASTO DOS BUBALINOS', hectares: 18.5, situacao: 'EM USO', status: 'ATIVO', tipo: 'MONOCULTURA', finalidade: 'ATIVO', especies: ['BUBALINOS'] },
 

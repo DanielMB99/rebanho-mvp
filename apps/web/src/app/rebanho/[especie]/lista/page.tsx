@@ -28,7 +28,7 @@ export default function ListaAnimais() {
   const [filtroStatus, setFiltroStatus] = useState('');
   const [busca, setBusca] = useState('');
   const [selecionados, setSelecionados] = useState<string[]>([]);
-  const [ehColmeia, setEhColmeia] = useState(false);
+  const [especieDados, setEspecieDados] = useState<any | null>(null);
   const [rotuloSemPasto, setRotuloSemPasto] = useState<string>(
     ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO'
   );
@@ -56,7 +56,7 @@ export default function ListaAnimais() {
       if (res.ok) {
         const lista = await res.json();
         const esp = lista.find((e: any) => e.id === especie);
-        setEhColmeia(esp?.registroPadrao === 'COLMEIA');
+        setEspecieDados(esp ?? null);
         const rotulo = esp?.formularioConfig?.rotuloSemPasto;
         if (rotulo && String(rotulo).trim().length > 0) {
           setRotuloSemPasto(String(rotulo));
@@ -93,13 +93,28 @@ export default function ListaAnimais() {
   };
 
   const excluirSelecionados = async () => {
-    if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} ${ehColmeia ? 'colmeia(s)' : 'animal(is)'}?`)) return;
+    if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} ${textos.itens}?`)) return;
     for (const id of selecionados) {
       await fetch(`${API_URL}/api/animais/${id}`, { method: 'DELETE' });
     }
     setSelecionados([]);
     carregarAnimais();
   };
+
+  // Espécie criada em grupo pode ter animais identificados: aí valem as colunas de animal
+  const padrao = especieDados?.registroPadrao || 'INDIVIDUAL';
+  const registro =
+    padrao === 'GRUPO' && animais.some((a) => a.registro === 'INDIVIDUAL') ? 'INDIVIDUAL' : padrao;
+  const textos =
+    registro === 'COLMEIA'
+      ? { titulo: 'Colmeias', novo: '+ Nova Colmeia', itens: 'colmeia(s)' }
+      : registro === 'GRUPO'
+        ? { titulo: `Grupos de ${nomeNoPlural(especie).toLowerCase()}`, novo: '+ Novo Grupo', itens: 'grupo(s)' }
+        : {
+            titulo: `Gestão e Listagem de ${nomeNoPlural(especie).toUpperCase()}`,
+            novo: '+ Novo Animal',
+            itens: 'animal(is)',
+          };
 
   // ==========================================
   // FILTRO E BUSCA
@@ -110,10 +125,10 @@ export default function ListaAnimais() {
       const bateBusca =
         animal.identificacao.includes(busca) ||
         (animal.nome && animal.nome.toLowerCase().includes(busca.toLowerCase())) ||
-        (ehColmeia && String(animal.raca?.nome || '').toLowerCase().includes(busca.toLowerCase()));
+        (registro !== 'INDIVIDUAL' && String(animal.raca?.nome || '').toLowerCase().includes(busca.toLowerCase()));
       return bateStatus && bateBusca;
     });
-  }, [animais, filtroStatus, busca, ehColmeia]);
+  }, [animais, filtroStatus, busca, registro]);
 
   // ==========================================
   // RENDERIZAÇÃO
@@ -125,7 +140,7 @@ export default function ListaAnimais() {
         {/* CABEÇALHO E FILTROS */}
         <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50">
           <h2 className="text-lg font-bold text-gray-800">
-            {ehColmeia ? 'Colmeias' : `Gestão e Listagem de ${nomeNoPlural(especie).toUpperCase()}`}
+            {textos.titulo}
           </h2>
 
           <div className="flex flex-wrap gap-3 w-full md:w-auto">
@@ -142,7 +157,7 @@ export default function ListaAnimais() {
 
             <input
               type="text"
-              placeholder={ehColmeia ? 'Buscar código/espécie...' : 'Buscar brinco/nome...'}
+              placeholder={registro === 'COLMEIA' ? 'Buscar código/espécie...' : registro === 'GRUPO' ? 'Buscar código/linhagem...' : 'Buscar brinco/nome...'}
               className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -152,7 +167,7 @@ export default function ListaAnimais() {
               href={`/rebanho/${params.especie}/novo`}
               className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm font-medium"
             >
-              {ehColmeia ? '+ Nova Colmeia' : '+ Novo Animal'}
+              {textos.novo}
             </a>
           </div>
         </div>
@@ -168,14 +183,15 @@ export default function ListaAnimais() {
           }
           formatarPeso={formatarPeso}
           rotuloSemPasto={rotuloSemPasto}
-          ehColmeia={ehColmeia}
+          registro={registro}
+          formularioConfig={especieDados?.formularioConfig}
         />
 
         {/* RODAPÉ DE EXCLUSÃO EM MASSA */}
         {selecionados.length > 0 && (
           <div className="p-4 bg-red-50 border-t border-red-200 flex justify-between items-center animate-fade-in">
             <span className="text-sm font-medium text-red-800">
-              {selecionados.length} {ehColmeia ? 'colmeia(s) selecionada(s)' : 'animal(is) selecionado(s)'}
+              {selecionados.length} {textos.itens} na seleção
             </span>
             <button
               onClick={excluirSelecionados}
