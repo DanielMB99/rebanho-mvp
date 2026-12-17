@@ -4,8 +4,6 @@
 import CardsEstatisticasGerais from '../../components/rebanho/CardsEstatisticasGerais';
 import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
 import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
-import GraficoPizza from '../../components/graficos/GraficoPizza';
-import GraficoDonut from '../../components/graficos/GraficoDonut';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
 import { API_URL } from '@/utils/api';
 
@@ -123,23 +121,9 @@ export default async function VisaoGeralRebanho() {
       </div>
 
       {/* ==========================================
-          GRÁFICOS (6)
+          GRÁFICOS (4)
           ========================================== */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        <BlocoGrafico titulo="Ocupação de Área por Cultura">
-          <GraficoPizza dados={estatisticasGerais.areaPorEspecie || []} />
-        </BlocoGrafico>
-
-        <BlocoGrafico titulo="Distribuição de Área por Espécie">
-          <GraficoDonut
-            dados={areaPorEspecie}
-            dataKey="valor"
-            nameKey="nome"
-            tituloCentro={`${areaPorEspecie.length} espécies`}
-            tipoUnidade="area"
-          />
-        </BlocoGrafico>
 
         <BlocoGrafico titulo="Total de Animais por Espécie">
           <GraficoBarras

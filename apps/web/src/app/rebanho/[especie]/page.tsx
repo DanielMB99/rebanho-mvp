@@ -4,7 +4,6 @@
 import CardsEstatisticasEspecie from '../../../components/rebanho/CardsEstatisticasEspecie';
 import BlocoGrafico from '../../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../../components/graficos/GraficoBarras';
-import GraficoDonut from '../../../components/graficos/GraficoDonut';
 import { API_URL } from '@/utils/api';
 
 // ==========================================
@@ -56,7 +55,7 @@ export default async function EstatisticasEspecie({
   const dados = await getEstatisticas(especieFormatada);
 
   // ------------------------------------------
-  // DADOS DERIVADOS PARA OS 6 GRÁFICOS
+  // DADOS DERIVADOS PARA OS 5 GRÁFICOS
   // ------------------------------------------
 
   // 1) Categorias (quantidade) — barras
@@ -86,7 +85,7 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
-  // 4) Status sanitário (donut)
+  // 4) Situação — barras
   const dadosStatus = (dados.statusSanitario || [])
     .map((s: any) => ({
       nome: s.status || 'SEM STATUS',
@@ -94,17 +93,12 @@ export default async function EstatisticasEspecie({
     }))
     .filter((s: any) => s.valor > 0);
 
-  // 5) Situação operacional (barras) — mesma base
-  const dadosSituacaoOperacional = dadosStatus;
-
-  // 6) Ativos x Bloqueados x Inativos (donut)
+  // 5) Ativos x Bloqueados x Inativos — barras
   const dadosStatusOperacional = [
     { nome: 'Ativos', valor: dados.animaisAtivos || 0 },
     { nome: 'Bloqueados', valor: dados.animaisBloqueados || 0 },
     { nome: 'Inativos', valor: dados.animaisInativos || 0 },
   ].filter((d) => d.valor > 0);
-
-  const totalStatusOperacional = dadosStatusOperacional.reduce((acc, d) => acc + d.valor, 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -120,7 +114,7 @@ export default async function EstatisticasEspecie({
       {/* CARDS (4 visíveis + setas cima/baixo) */}
       <CardsEstatisticasEspecie dados={dados} />
 
-      {/* GRÁFICOS (6) */}
+      {/* GRÁFICOS (5) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* 1 — Distribuição por Categoria */}
@@ -134,21 +128,10 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 2 — Status Sanitário */}
-        <BlocoGrafico titulo="Status Sanitário da Espécie">
-          <GraficoDonut
-            dados={dadosStatus}
-            dataKey="valor"
-            nameKey="nome"
-            tituloCentro={`${dados.totalAnimais} animais`}
-            tipoUnidade="numero"
-          />
-        </BlocoGrafico>
-
-        {/* 3 — Situação Operacional */}
-        <BlocoGrafico titulo="Situação Operacional">
+        {/* 2 — Situação */}
+        <BlocoGrafico titulo="Animais por Situação">
           <GraficoBarras
-            dados={dadosSituacaoOperacional}
+            dados={dadosStatus}
             dataKey="valor"
             nameKey="nome"
             corBase="#2563eb"
@@ -156,18 +139,18 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 4 — Ativos x Bloqueados x Inativos */}
+        {/* 3 — Ativos x Bloqueados x Inativos */}
         <BlocoGrafico titulo="Ativos × Bloqueados × Inativos">
-          <GraficoDonut
+          <GraficoBarras
             dados={dadosStatusOperacional}
             dataKey="valor"
             nameKey="nome"
-            tituloCentro={`${totalStatusOperacional} animais`}
+            corBase="#1b4332"
             tipoUnidade="numero"
           />
         </BlocoGrafico>
 
-        {/* 5 — Peso Médio por Categoria */}
+        {/* 4 — Peso Médio por Categoria */}
         <BlocoGrafico titulo="Peso Médio por Categoria">
           <GraficoBarras
             dados={dadosPesoMedioCategoria}
@@ -178,7 +161,7 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 6 — Peso Total por Categoria */}
+        {/* 5 — Peso Total por Categoria */}
         <BlocoGrafico titulo="Peso Total por Categoria">
           <GraficoBarras
             dados={dadosPesoTotalCategoria}

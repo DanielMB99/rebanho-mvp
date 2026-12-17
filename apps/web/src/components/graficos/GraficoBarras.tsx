@@ -8,7 +8,6 @@ import {
   Bar,
   XAxis,
   YAxis,
-  Tooltip,
   ResponsiveContainer,
   Cell,
   CartesianGrid,
@@ -54,7 +53,7 @@ export default function GraficoBarras({
   // ==========================================
   // ESTADO VAZIO
   // ==========================================
-  if (!dados || dados.length === 0) {
+  if (!dados || dados.length === 0 || dados.every((d) => !Number(d[dataKey]))) {
     return (
       <div className="h-64 flex flex-col items-center justify-center text-gray-400">
         <p>Nenhum dado registrado.</p>
@@ -86,11 +85,15 @@ export default function GraficoBarras({
   // ==========================================
   // RENDERIZAÇÃO
   // ==========================================
+  // O valor fica sempre escrito ao lado da barra, por isso não há tooltip:
+  // ele só repetiria o número e cobriria os textos.
+  const ordenados = [...dados].sort((a, b) => Number(b[dataKey]) - Number(a[dataKey]));
+
   return (
-    <div className="h-64 w-full">
+    <div className="w-full" style={{ height: Math.max(256, ordenados.length * 36) }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
-          data={dados}
+          data={ordenados}
           layout="vertical"
           margin={{ top: 5, right: 70, left: 10, bottom: 5 }}
           barCategoryGap="25%"
@@ -105,12 +108,8 @@ export default function GraficoBarras({
             tick={{ fill: '#374151', fontSize: 12, fontWeight: 500 }}
             width={110}
           />
-          <Tooltip
-            cursor={{ fill: 'rgba(27, 67, 50, 0.06)' }}
-            formatter={(value) => [formatarValor(value), dataKey]}
-          />
           <Bar dataKey={dataKey} radius={[0, 8, 8, 0]} barSize={24}>
-            {dados.map((entry, index) => (
+            {ordenados.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={corDaBarra(index)} />
             ))}
             <LabelList
