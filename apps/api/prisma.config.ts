@@ -1,9 +1,13 @@
+import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
+  migrations: {
+    seed: "tsx prisma/seed.ts",
+  },
   datasource: {
-    // Colocamos a URL direto aqui para evitar qualquer erro de leitura do .env
-    url: "postgresql://postgres.zsjcailocvrgpuvtgykg:DDVAgrologix@aws-2-us-east-1.pooler.supabase.com:5432/postgres?pgbouncer=true",
+    // Definida no .env (ou pelo compose.yaml). Nunca coloque a URL aqui.
+    url: process.env.DATABASE_URL ?? "",
   },
 });
