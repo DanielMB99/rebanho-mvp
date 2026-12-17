@@ -9,19 +9,10 @@ import {
   XAxis,
   YAxis,
   ResponsiveContainer,
-  Cell,
   CartesianGrid,
   LabelList,
 } from 'recharts';
 import { useUnidades } from '../../contexts/UnidadesContext';
-
-// ==========================================
-// PALETA MULTICOLOR (embutida)
-// ==========================================
-const PALETA_GRAFICOS = [
-  '#1b4332', '#2d6a4f', '#2563eb', '#f59e0b', '#8b5cf6',
-  '#ec4899', '#06b6d4', '#ef4444', '#84cc16', '#6366f1',
-];
 
 const COR_DESTAQUE = '#1b4332';
 
@@ -75,14 +66,6 @@ export default function GraficoBarras({
   };
 
   // ==========================================
-  // COR DA BARRA
-  // ==========================================
-  const corDaBarra = (index: number) => {
-    if (index === 0) return corBase;
-    return PALETA_GRAFICOS[(index + 2) % PALETA_GRAFICOS.length];
-  };
-
-  // ==========================================
   // RENDERIZAÇÃO
   // ==========================================
   // O valor fica sempre escrito ao lado da barra, por isso não há tooltip:
@@ -95,7 +78,7 @@ export default function GraficoBarras({
         <BarChart
           data={ordenados}
           layout="vertical"
-          margin={{ top: 5, right: 70, left: 10, bottom: 5 }}
+          margin={{ top: 5, right: 90, left: 10, bottom: 5 }}
           barCategoryGap="25%"
         >
           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
@@ -108,10 +91,7 @@ export default function GraficoBarras({
             tick={{ fill: '#374151', fontSize: 12, fontWeight: 500 }}
             width={110}
           />
-          <Bar dataKey={dataKey} radius={[0, 8, 8, 0]} barSize={24}>
-            {ordenados.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={corDaBarra(index)} />
-            ))}
+          <Bar dataKey={dataKey} fill={corBase} radius={[0, 8, 8, 0]} barSize={24}>
             <LabelList
               dataKey={dataKey}
               position="right"
