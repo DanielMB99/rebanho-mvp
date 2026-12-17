@@ -5,6 +5,7 @@ import CardsEstatisticasEspecie from '../../../components/rebanho/CardsEstatisti
 import BlocoGrafico from '../../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../../components/graficos/GraficoBarras';
 import { buscarNoServidor } from '@/utils/apiServidor';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
@@ -104,7 +105,7 @@ export default async function EstatisticasEspecie({
       <div>
         <h2 className="text-2xl font-bold text-[#1b4332]">Estatísticas de {especieFormatada}S</h2>
         <p className="text-sm text-gray-500">
-          Visão geral do rebanho de {especieFormatada.toLowerCase()}s.
+          Visão geral do rebanho de {nomeNoPlural(especieFormatada).toLowerCase()}.
         </p>
       </div>
 
