@@ -126,11 +126,11 @@ export default function Sidebar({ nomeFazenda, badgeLixeira }: SidebarProps) {
         <Link
           href="/plantacao"
           className={`relative group ${itemClass('/plantacao')}`}
-          title={isExpanded ? undefined : 'Plantação & Safras'}
+          title={isExpanded ? undefined : 'Plantação e Safras'}
         >
           <Sprout size={26} className="min-w-[26px]" />
-          {isExpanded && <span className="font-medium ml-3">Plantação & Safras</span>}
-          {!isExpanded && <span className={tooltipClass}>Plantação & Safras</span>}
+          {isExpanded && <span className="font-medium ml-3">Plantação e Safras</span>}
+          {!isExpanded && <span className={tooltipClass}>Plantação e Safras</span>}
         </Link>
 
         {/* Maquinários */}

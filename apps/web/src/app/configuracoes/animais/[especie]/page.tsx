@@ -11,12 +11,14 @@ import { ArrowLeft, CheckCircle } from 'lucide-react';
 import AbaRacas from './AbaRacas';
 import AbaCategorias from './AbaCategorias';
 import AbaFormulario from './AbaFormulario';
+import AbaUnidades from './AbaUnidades';
 import {
   ROTULOS_SEM_PASTO_PADRAO,
   extrairCamposVisiveis,
   getEspecieIcon,
 } from './formularioHelpers';
 import { API_URL } from '@/utils/api';
+
 
 // ==========================================
 // COMPONENTE PRINCIPAL
@@ -25,7 +27,7 @@ export default function ConfiguracoesEspecie() {
   const params = useParams();
   const especie = (params.especie as string).toUpperCase();
 
-  const [abaAtiva, setAbaAtiva] = useState<'racas' | 'categorias' | 'formulario'>('racas');
+  const [abaAtiva, setAbaAtiva] = useState<'racas' | 'categorias' | 'formulario' | 'unidades'>('racas');
   const [racas, setRacas] = useState<any[]>([]);
   const [categorias, setCategorias] = useState<any[]>([]);
   const [camposSelecionados, setCamposSelecionados] = useState<string[]>([]);
@@ -112,7 +114,7 @@ export default function ConfiguracoesEspecie() {
 
       {/* ABAS */}
       <div className="flex space-x-2 bg-gray-100 p-1 rounded-lg w-fit">
-        {['racas', 'categorias', 'formulario'].map((aba) => (
+        {['racas', 'categorias', 'formulario', 'unidades'].map((aba) => (
           <button
             key={aba}
             onClick={() => {
@@ -125,7 +127,7 @@ export default function ConfiguracoesEspecie() {
                 : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            {aba === 'racas' ? 'Raças' : aba === 'categorias' ? 'Categorias' : 'Formulário'}
+            {aba === 'racas' ? 'Raças' : aba === 'categorias' ? 'Categorias' : aba === 'formulario' ? 'Formulário' : 'Unidades'}
           </button>
         ))}
       </div>
@@ -141,6 +143,7 @@ export default function ConfiguracoesEspecie() {
             onMensagem={(texto, tipo) => setMensagem({ texto, tipo })}
           />
         )}
+
 
         {abaAtiva === 'categorias' && (
           <AbaCategorias
@@ -161,6 +164,13 @@ export default function ConfiguracoesEspecie() {
             formularioConfigAtual={formularioConfig}
             onSalvarConfig={(cfg) => setFormularioConfig(cfg)}
             onMensagem={(texto, tipo) => setMensagem({ texto, tipo })}
+          />
+        )}
+
+        {abaAtiva === 'unidades' && (
+          <AbaUnidades
+            especie={especie}
+             onMensagem={(texto, tipo) => setMensagem({ texto, tipo })}
           />
         )}
 

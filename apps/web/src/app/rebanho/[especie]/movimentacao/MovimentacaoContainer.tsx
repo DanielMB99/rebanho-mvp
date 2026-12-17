@@ -32,6 +32,10 @@ export default function MovimentacaoContainer({
   const [mostrarCardLote, setMostrarCardLote] = useState(false);
   const [mostrarCardPasto, setMostrarCardPasto] = useState(false);
 
+  // Unidades da espécie (peso e área)
+  const [unidadePeso, setUnidadePeso] = useState<string | null>(null);
+  const [unidadeArea, setUnidadeArea] = useState<string | null>(null);
+
   // ==========================================
   // CARREGAMENTO DE DADOS
   // ==========================================
@@ -49,8 +53,23 @@ export default function MovimentacaoContainer({
     if (resPastos.ok) setPastos(await resPastos.json());
   };
 
+  const carregarUnidadesEspecie = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
+      if (res.ok) {
+        const lista = await res.json();
+        const esp = lista.find((e: any) => e.id === especie);
+        setUnidadePeso(esp?.unidadePeso || null);
+        setUnidadeArea(esp?.unidadeArea || null);
+      }
+    } catch {
+      // silencioso
+    }
+  };
+
   useEffect(() => {
     carregarDados();
+    carregarUnidadesEspecie();
   }, [especie]);
 
   // ==========================================
@@ -153,6 +172,8 @@ export default function MovimentacaoContainer({
           animal={animalSelecionado}
           pastos={pastos}
           animais={animais}
+          unidadePeso={unidadePeso}
+          unidadeArea={unidadeArea}
           onFechar={() => setAnimalSelecionado(null)}
           onMover={handleMoverIndividual}
         />
@@ -163,6 +184,7 @@ export default function MovimentacaoContainer({
           animaisSelecionados={animaisSelecionados}
           pastos={pastos}
           animais={animais}
+          unidadeArea={unidadeArea}
           onFechar={() => setMostrarCardLote(false)}
           onMoverLote={handleMoverLote}
         />
@@ -172,6 +194,7 @@ export default function MovimentacaoContainer({
         <CardMovimentacaoPasto
           pastos={pastos}
           animais={animais}
+          unidadeArea={unidadeArea}
           onFechar={() => setMostrarCardPasto(false)}
           onMoverPasto={handleMoverPastoInteiro}
         />

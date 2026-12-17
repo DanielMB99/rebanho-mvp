@@ -28,6 +28,8 @@ async function getDadosAuxiliares(especieFormatada: string) {
       categorias,
       pastos,
       formularioConfig: especieAtual?.formularioConfig || null,
+      unidadePeso: especieAtual?.unidadePeso,
+      unidadeArea: especieAtual?.unidadeArea,
     };
   } catch {
     return { racas: [], categorias: [], pastos: [], formularioConfig: null };
@@ -61,7 +63,7 @@ export default async function AnimalPage({
   const animal = await getAnimal(id);
   if (!animal) notFound();
 
-  const { racas, categorias, pastos, formularioConfig } =
+  const { racas, categorias, pastos, formularioConfig, unidadePeso, unidadeArea } =
     await getDadosAuxiliares(especieFormatada);
 
   return (
@@ -72,6 +74,8 @@ export default async function AnimalPage({
       categorias={categorias}
       pastos={pastos}
       formularioConfig={formularioConfig}
+      unidadePeso={unidadePeso}
+      unidadeArea={unidadeArea}
     />
   );
 }

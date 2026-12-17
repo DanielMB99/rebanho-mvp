@@ -91,27 +91,26 @@ export async function contarStatusESituacao(prisma: PrismaClient, filtroAnimal: 
 
 // ==========================================
 // ÁREA POR ESPÉCIE
+// Um pasto com várias espécies divide a área igualmente entre elas, para que
+// a soma por espécie bata com a área real dos pastos.
 // ==========================================
 export async function calcularAreaPorEspecie(prisma: PrismaClient) {
   const especies = await prisma.especie.findMany({
     where: { deletado: false },
     select: { id: true, nome: true },
   });
+  const pastos = await prisma.pasto.findMany({
+    where: { status: 'ATIVO', deletado: false },
+    select: { hectares: true, especies: { where: { deletado: false }, select: { id: true } } },
+  });
 
-  return Promise.all(
-    especies.map(async (esp) => {
-      const pastos = await prisma.pasto.findMany({
-        where: {
-          status: 'ATIVO',
-          deletado: false,
-          especies: { some: { id: esp.id } },
-        },
-        select: { hectares: true },
-      });
-      const area = pastos.reduce((acc, p) => acc + p.hectares, 0);
-      return { especie: esp.nome, area };
-    })
-  );
+  const areas = new Map(especies.map((e) => [e.id, 0]));
+  for (const p of pastos) {
+    for (const { id } of p.especies) {
+      areas.set(id, (areas.get(id) ?? 0) + p.hectares / p.especies.length);
+    }
+  }
+  return especies.map((e) => ({ id: e.id, especie: e.nome, area: areas.get(e.id) ?? 0 }));
 }
 
 // ==========================================

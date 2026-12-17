@@ -5,7 +5,7 @@
 // ==========================================
 import { useMemo, useState } from 'react';
 import { X, MoveRight, AlertCircle, AlertTriangle } from 'lucide-react';
-import AreaFormatada from '../../../../components/AreaFormatada';
+import { useUnidades } from '../../../../contexts/UnidadesContext';
 
 // ==========================================
 // REGRA DE COMPATIBILIDADE PASTO x SITUAÇÃO
@@ -32,20 +32,22 @@ export default function CardMovimentacaoLote({
   animaisSelecionados,
   pastos,
   animais,
+  unidadeArea,
   onFechar,
   onMoverLote,
 }: {
   animaisSelecionados: any[];
   pastos: any[];
   animais: any[];
+  unidadeArea?: string | null;
   onFechar: () => void;
   onMoverLote: (animaisIds: string[], pastoDestinoId: string) => Promise<void>;
 }) {
   const [pastoDestino, setPastoDestino] = useState('');
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
+  const { formatarAreaEspecie } = useUnidades();
 
-  // Situações únicas dos animais selecionados
   const situacoesUnicas = useMemo(
     () => Array.from(new Set(animaisSelecionados.map((a) => String(a.situacao || '').toUpperCase()))),
     [animaisSelecionados]
@@ -53,7 +55,6 @@ export default function CardMovimentacaoLote({
 
   const situacoesMistas = situacoesUnicas.length > 1;
 
-  // Pastos compatíveis com TODAS as situações (só vale se não for misto)
   const pastosCompativeis = useMemo(() => {
     if (situacoesMistas) return [];
     const sit = situacoesUnicas[0] || '';
@@ -127,7 +128,6 @@ export default function CardMovimentacaoLote({
             </div>
           )}
 
-          {/* Lista dos animais selecionados */}
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <p className="text-xs text-gray-500 font-medium uppercase mb-2">Animais selecionados:</p>
             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
@@ -139,7 +139,6 @@ export default function CardMovimentacaoLote({
             </div>
           </div>
 
-          {/* Seletor de Pasto de Destino */}
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <label className="block text-xs font-medium text-gray-700 mb-2">
               Mover todos para qual pasto? ({pastosCompativeis.length} compatível(is))
@@ -153,7 +152,7 @@ export default function CardMovimentacaoLote({
               <option value="">Selecione um pasto...</option>
               {pastosCompativeis.map((p: any) => (
                 <option key={p.id} value={p.id}>
-                  {p.nome} — {p.finalidade} ({<AreaFormatada areaHa={p.hectares} />})
+                  {p.nome} — {p.finalidade} ({formatarAreaEspecie(p.hectares, unidadeArea)})
                 </option>
               ))}
             </select>
@@ -166,7 +165,6 @@ export default function CardMovimentacaoLote({
             )}
           </div>
 
-          {/* Animais já no pasto de destino */}
           {pastoDestino && (
             <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
               <p className="text-xs text-gray-500 font-medium uppercase mb-2">

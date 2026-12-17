@@ -17,6 +17,8 @@ export default function FormularioCadastro({
   pastos,
   formularioConfig,
   registroPadrao,
+  unidadePeso,
+  unidadeArea,
 }: {
   especieNome: string;
   especieId: string;
@@ -25,6 +27,8 @@ export default function FormularioCadastro({
   pastos: any[];
   formularioConfig?: any | null;
   registroPadrao?: string;
+  unidadePeso?: string | null;
+  unidadeArea?: string | null;
 }) {
   const router = useRouter();
 
@@ -38,6 +42,8 @@ export default function FormularioCadastro({
       pastos={pastos}
       formularioConfig={formularioConfig}
       registroPadrao={registroPadrao}
+      unidadePeso={unidadePeso}
+      unidadeArea={unidadeArea}
       onSucesso={(novo) => {
         // Colmeia nova abre direto na página dela, para registrar a rainha
         const destino = novo?.registro === 'COLMEIA' ? novo.id : 'lista';

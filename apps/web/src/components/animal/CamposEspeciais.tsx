@@ -5,6 +5,7 @@
 // ==========================================
 import { AlertTriangle } from 'lucide-react';
 import { CampoConfig } from './CampoDinamico';
+import { useUnidades } from '../../contexts/UnidadesContext';
 
 // ==========================================
 // TIPOS
@@ -17,6 +18,7 @@ type CamposEspeciaisProps = {
   categorias: any[];
   pastosCompativeis: any[];
   rotuloSemPasto: string;
+  unidadeArea?: string | null;
 };
 
 // ==========================================
@@ -32,7 +34,9 @@ export default function CamposEspeciais({
   categorias,
   pastosCompativeis,
   rotuloSemPasto,
+  unidadeArea,
 }: CamposEspeciaisProps) {
+  const { formatarAreaEspecie } = useUnidades();
   const inputClass =
     'w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 bg-white focus:ring-2 focus:ring-[#2d6a4f] focus:outline-none';
   const labelClass = 'block text-xs font-semibold text-gray-600 uppercase mb-1';
@@ -91,7 +95,7 @@ export default function CamposEspeciais({
           <option value="">{rotuloSemPasto} / NÃO ALOCADO</option>
           {pastosCompativeis.map((p: any) => (
             <option key={p.id} value={p.id}>
-              {p.nome} — {p.finalidade}
+              {p.nome} — {p.finalidade} ({formatarAreaEspecie(p.hectares, unidadeArea)})
             </option>
           ))}
         </select>

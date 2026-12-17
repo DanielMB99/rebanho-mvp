@@ -27,6 +27,7 @@ type GraficoBarrasProps = {
   nameKey?: string;
   corBase?: string;
   tipoUnidade?: TipoUnidade;
+  unidadeEspecie?: string | null;
 };
 
 // ==========================================
@@ -38,8 +39,9 @@ export default function GraficoBarras({
   nameKey = 'nome',
   corBase = COR_DESTAQUE,
   tipoUnidade = 'numero',
+  unidadeEspecie,
 }: GraficoBarrasProps) {
-  const { formatarArea, formatarPeso } = useUnidades();
+  const { formatarAreaEspecie, formatarPesoEspecie } = useUnidades();
 
   // ==========================================
   // ESTADO VAZIO
@@ -60,8 +62,8 @@ export default function GraficoBarras({
     const numero = typeof valor === 'number' ? valor : Number(valor);
     if (Number.isNaN(numero)) return String(valor);
 
-    if (tipoUnidade === 'area') return formatarArea(numero);
-    if (tipoUnidade === 'peso') return formatarPeso(numero);
+    if (tipoUnidade === 'area') return formatarAreaEspecie(numero, unidadeEspecie);
+    if (tipoUnidade === 'peso') return formatarPesoEspecie(numero, unidadeEspecie);
     return String(numero);
   };
 

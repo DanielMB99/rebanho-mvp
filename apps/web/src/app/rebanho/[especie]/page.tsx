@@ -39,6 +39,17 @@ async function getEstatisticas(especie: string) {
   }
 }
 
+// Unidades próprias da espécie (vazias seguem a unidade geral)
+async function getEspecie(especie: string) {
+  try {
+    const res = await buscarNoServidor('especies');
+    const especies = res.ok ? await res.json() : [];
+    return especies.find((e: any) => e.id === especie) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ==========================================
 // COMPONENTE PRINCIPAL (SERVER COMPONENT)
 // ==========================================
@@ -50,7 +61,10 @@ export default async function EstatisticasEspecie({
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
 
-  const dados = await getEstatisticas(especieFormatada);
+  const [dados, especieAtual] = await Promise.all([
+    getEstatisticas(especieFormatada),
+    getEspecie(especieFormatada),
+  ]);
 
   // ------------------------------------------
   // DADOS DERIVADOS PARA OS 5 GRÁFICOS
@@ -110,7 +124,11 @@ export default async function EstatisticasEspecie({
       </div>
 
       {/* CARDS (4 visíveis + setas cima/baixo) */}
-      <CardsEstatisticasEspecie dados={dados} />
+      <CardsEstatisticasEspecie
+        dados={dados}
+        unidadePeso={especieAtual?.unidadePeso}
+        unidadeArea={especieAtual?.unidadeArea}
+      />
 
       {/* GRÁFICOS (5) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -156,6 +174,7 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#8b5cf6"
             tipoUnidade="peso"
+            unidadeEspecie={especieAtual?.unidadePeso}
           />
         </BlocoGrafico>
 
@@ -167,6 +186,7 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#f59e0b"
             tipoUnidade="peso"
+            unidadeEspecie={especieAtual?.unidadePeso}
           />
         </BlocoGrafico>
 
