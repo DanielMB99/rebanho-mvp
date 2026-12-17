@@ -68,8 +68,10 @@ docker compose run --rm api node_modules/.bin/tsx src/auth/redefinirSenha.ts ema
 ## Regras do rebanho
 
 - **Peso:** vem da pesagem mais recente. Há no máximo uma pesagem por animal e dia; repetir a data corrige a anterior.
-- **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque), com `quantidade` e peso médio por cabeça. `COLMEIA` é uma colônia de abelhas e vale para a espécie inteira.
+- **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque), com `quantidade` e peso médio por cabeça, sem apelido nem sexo. `COLMEIA` é uma colônia de abelhas e vale para a espécie inteira.
+- **Padrão por espécie:** aves e peixes começam como `GRUPO`, abelhas são `COLMEIA` e as demais, `INDIVIDUAL`. Muda em Configurações > Animais > Formulário. Aves ou peixes monitorados um a um podem ser cadastrados como `INDIVIDUAL`.
 - **Contagens:** dashboards e pastos contam cabeças, não registros.
+- **Taxa de lotação:** peso vivo ÷ 450 kg (uma UA) ÷ hectares dos pastos ativos, sem vendidos, mortos e transferidos. Animal sem peso não entra.
 - **Lote e ciclo:** cada animal está em no máximo um de cada por vez. Encerrados não recebem animais.
 - **Categoria:** não separa macho e fêmea; o sexo tem campo próprio.
 
