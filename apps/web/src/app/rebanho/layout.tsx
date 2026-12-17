@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { API_URL } from '@/utils/api';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (LAYOUT DO REBANHO)
@@ -162,7 +163,7 @@ export default function RebanhoLayout({ children }: { children: React.ReactNode 
                     : 'text-white/90 hover:bg-white/15 hover:text-white'
                 }`}
               >
-                {esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase()}s
+                {nomeNoPlural(esp.nome)}
               </Link>
             );
           })}

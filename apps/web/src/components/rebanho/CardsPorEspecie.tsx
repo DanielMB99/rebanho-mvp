@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import IconeEspecie from '../IconeEspecie';
 import AreaFormatada from '../AreaFormatada';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // TIPOS
@@ -98,7 +99,7 @@ export default function CardsPorEspecie({ especies }: CardsPorEspecieProps) {
                 tamanho={24}
               />
               <span className="capitalize">
-                {esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase()}s
+                {nomeNoPlural(esp.nome)}
               </span>
             </h4>
 

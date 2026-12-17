@@ -124,9 +124,10 @@ export default function AbaFormulario({
         >
           {!registroPadrao && <option value="">Carregando...</option>}
           <option value="INDIVIDUAL">Animal identificado (chip, brinco ou anilha)</option>
-          <option value="GRUPO">Grupo com quantidade (galpão, tanque, colmeias)</option>
+          <option value="GRUPO">Grupo com quantidade (galpão, tanque)</option>
+          <option value="COLMEIA">Colmeia, com rainha e revisões (abelhas)</option>
         </select>
-        <p className="text-[11px] text-gray-400 mt-1">Pode ser trocado em cada cadastro.</p>
+        <p className="text-[11px] text-gray-400 mt-1">Animal e grupo podem ser trocados em cada cadastro. Colmeia vale para toda a espécie.</p>
       </div>
 
       {/* CAMPOS */}

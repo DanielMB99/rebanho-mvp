@@ -226,8 +226,22 @@ export default function especiesRoutes(prisma: PrismaClient) {
       if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
       if (ordem !== undefined) data.ordem = Number(ordem) || 0;
       if (registroPadrao !== undefined) {
-        if (!['INDIVIDUAL', 'GRUPO'].includes(registroPadrao)) {
-          return res.status(400).json({ error: 'Registro padrão deve ser INDIVIDUAL ou GRUPO.' });
+        if (!['INDIVIDUAL', 'GRUPO', 'COLMEIA'].includes(registroPadrao)) {
+          return res.status(400).json({ error: 'Registro padrão deve ser INDIVIDUAL, GRUPO ou COLMEIA.' });
+        }
+        // Colmeia tem regras próprias (rainha, revisões): não se mistura com animais
+        const incompativeis = await prisma.animal.count({
+          where: {
+            especieId: id,
+            deletado: false,
+            registro: registroPadrao === 'COLMEIA' ? { not: 'COLMEIA' } : 'COLMEIA',
+          },
+        });
+        const atual = await prisma.especie.findUnique({ where: { id } });
+        if (incompativeis > 0 && atual?.registroPadrao !== registroPadrao) {
+          return res.status(400).json({
+            error: `Há ${incompativeis} registro(s) de outro tipo nesta espécie. Exclua-os antes de trocar.`,
+          });
         }
         data.registroPadrao = registroPadrao;
       }

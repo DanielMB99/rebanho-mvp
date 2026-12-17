@@ -157,7 +157,12 @@ export default function animaisRoutes(prisma: PrismaClient) {
       }
 
       await validarAgrupamentos(prisma, especieId, { loteId, cicloId });
-      const registro = lerRegistro(req.body);
+      const especie = await prisma.especie.findUnique({ where: { id: String(especieId) } });
+      if (!especie || especie.deletado) {
+        return res.status(400).json({ error: 'Espécie não encontrada.' });
+      }
+      const registro = lerRegistro(req.body, especie.registroPadrao);
+      const ehColmeia = registro.registro === 'COLMEIA';
       const compra = lerCompra(req.body);
       const pesoInicial = peso ? lerPeso(peso) : null;
       const dataPesagem = dataUltimaPesagem
@@ -171,11 +176,11 @@ export default function animaisRoutes(prisma: PrismaClient) {
           loteId: loteId || null,
           cicloId: cicloId || null,
           identificacao: brincoFormatado,
-          nome: nome ? nome.toUpperCase() : null,
+          nome: nome && !ehColmeia ? nome.toUpperCase() : null,
           especieId,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
-          sexo: sexo ? sexo.toUpperCase() : null,
+          sexo: sexo && !ehColmeia ? sexo.toUpperCase() : null,
           peso: pesoInicial,
           dataUltimaPesagem: pesoInicial ? dataPesagem : null,
           pesagens: pesoInicial
@@ -230,7 +235,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
       if (!identificacao) return res.status(400).json({ error: 'Brinco obrigatório.' });
       const brincoFormatado = String(identificacao).replace(/\D/g, '');
 
-      const atual = await prisma.animal.findUnique({ where: { id } });
+      const atual = await prisma.animal.findUnique({ where: { id }, include: { especie: true } });
       if (!atual) return res.status(404).json({ error: 'Animal não encontrado.' });
 
       const especieFinal = especieId || atual.especieId;
@@ -249,22 +254,26 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
       await validarAgrupamentos(prisma, atual.especieId, { loteId, cicloId }, atual);
 
+      const registro =
+        req.body.registro !== undefined ? lerRegistro(req.body, atual.especie.registroPadrao) : null;
+      const ehColmeia = (registro ?? atual).registro === 'COLMEIA';
+
       // O peso não é alterado aqui: ele vem do histórico de pesagens.
       // Campos ausentes no corpo mantêm o valor atual.
       const animalAtualizado = await prisma.animal.update({
         where: { id },
         data: {
-          ...(req.body.registro !== undefined ? lerRegistro(req.body) : {}),
+          ...(registro ?? {}),
           ...(req.body.valorCompra !== undefined || req.body.dataCompra !== undefined
             ? lerCompra(req.body)
             : {}),
           loteId: loteId === undefined ? undefined : loteId || null,
           cicloId: cicloId === undefined ? undefined : cicloId || null,
           identificacao: brincoFormatado,
-          nome: nome ? nome.toUpperCase() : null,
+          nome: nome && !ehColmeia ? nome.toUpperCase() : null,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
-          sexo: sexo ? sexo.toUpperCase() : null,
+          sexo: sexo && !ehColmeia ? sexo.toUpperCase() : null,
           dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
           origem: origem ? origem.toUpperCase() : null,
           origemVendedor: origemVendedor ? origemVendedor.toUpperCase() : null,

@@ -6,6 +6,7 @@ import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
 import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
 import { buscarNoServidor } from '@/utils/apiServidor';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
@@ -75,19 +76,19 @@ export default async function VisaoGeralRebanho() {
 
   // Total de animais por espécie
   const totalPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: esp.estatisticas.totalAnimais,
   }));
 
   // Taxa de lotação por espécie
   const lotacaoPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: Number(esp.estatisticas.taxaLotacao) || 0,
   }));
 
   // Animais bloqueados por espécie
   const bloqueadosPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: esp.estatisticas.animaisBloqueados,
   }));
 

@@ -68,10 +68,18 @@ docker compose run --rm api node_modules/.bin/tsx src/auth/redefinirSenha.ts ema
 ## Regras do rebanho
 
 - **Peso:** vem da pesagem mais recente. Há no máximo uma pesagem por animal e dia; repetir a data corrige a anterior.
-- **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque) ou colmeias, com `quantidade` e peso médio por cabeça.
+- **Registro:** `INDIVIDUAL` é um animal identificado. `GRUPO` reúne várias cabeças (galpão, tanque), com `quantidade` e peso médio por cabeça. `COLMEIA` é uma colônia de abelhas e vale para a espécie inteira.
 - **Contagens:** dashboards e pastos contam cabeças, não registros.
 - **Lote e ciclo:** cada animal está em no máximo um de cada por vez. Encerrados não recebem animais.
 - **Categoria:** não separa macho e fêmea; o sexo tem campo próprio.
+
+## Regras das colmeias
+
+- **Cadastro:** um registro por colmeia, com código e espécie de abelha. Não tem apelido nem sexo. Conta como uma cabeça.
+- **Rainha:** há no máximo uma atual. Trocar encerra a anterior, com o motivo, e mantém o histórico. Só o lançamento mais recente pode ser excluído, para corrigir erro.
+- **Revisão:** registra em separado a saúde da rainha e a da colônia. Há no máximo uma por dia; repetir a data corrige a anterior.
+- **Alertas:** aparecem na aba Sanidade e na página da colmeia. As regras ficam em `apps/api/src/colmeias/saude.ts`. Uma revisão anterior à rainha atual não conta para ela.
+- **Situação:** a revisão não a altera. Para isolar uma colmeia doente, edite a situação.
 
 ## Regras de custo
 
@@ -98,6 +106,7 @@ Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-b
 ```
 apps/api/src/routes/    rotas REST
 apps/api/src/auth/      sessão, permissões e redefinição de senha
+apps/api/src/colmeias/  regras de saúde da rainha e da colmeia
 apps/api/src/custos/    rateio e lançamento de despesas
 apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
@@ -115,6 +124,7 @@ apps/web/src/components/
 | Lixeira de animais e pastos | Implementado; nada é apagado automaticamente, para preservar o histórico de custos |
 | Login | Implementado |
 | Permissões por papel | Só para a gestão de usuários |
-| Sanidade, genealogia, financeiro por espécie | Tela "em breve" |
+| Colmeias, rainhas e revisões | Implementado |
+| Sanidade das demais espécies, genealogia, financeiro por espécie | Tela "em breve" |
 | Cadeias de insumos, despesas e rateio | Implementado |
 | Plantação, maquinário, receitas, funcionários | Tabela no banco e tela "em breve", sem API |

@@ -9,6 +9,7 @@ import { especies } from './seedData/especies';
 import { pastosBase } from './seedData/pastos';
 import { criarAnimais } from './seedData/animais';
 import { criarCadeias } from './seedData/cadeias';
+import { criarColmeias } from './seedData/colmeias';
 
 dotenv.config();
 
@@ -80,6 +81,10 @@ async function main() {
 
   // 4) Animais (delegado para seedData/animais.ts)
   await criarAnimais(prisma, especies, pastosBase);
+
+  // Colmeias, com rainha e revisões
+  await criarColmeias(prisma);
+  console.log('✅ Colmeias criadas.');
 
   // 5) Cadeias de insumos
   await criarCadeias(prisma);

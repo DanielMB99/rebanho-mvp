@@ -38,8 +38,10 @@ export default function FormularioCadastro({
       pastos={pastos}
       formularioConfig={formularioConfig}
       registroPadrao={registroPadrao}
-      onSucesso={() => {
-        router.push(`/rebanho/${especieNome.toLowerCase()}/lista`);
+      onSucesso={(novo) => {
+        // Colmeia nova abre direto na página dela, para registrar a rainha
+        const destino = novo?.registro === 'COLMEIA' ? novo.id : 'lista';
+        router.push(`/rebanho/${especieNome.toLowerCase()}/${destino}`);
         router.refresh();
       }}
       onCancelar={() => router.push(`/rebanho/${especieNome.toLowerCase()}/lista`)}

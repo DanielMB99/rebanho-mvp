@@ -21,7 +21,7 @@ model Especie {
   icone            String?
   ordem            Int         @default(0)   // <-- NOVO: ordem de exibição (abas e cards)
   formularioConfig Json?
-  registroPadrao   String      @default("INDIVIDUAL") // INDIVIDUAL ou GRUPO
+  registroPadrao   String      @default("INDIVIDUAL") // INDIVIDUAL, GRUPO ou COLMEIA
   createdAt        DateTime    @default(now())
   deletado         Boolean     @default(false)
   deletadoEm       DateTime?
@@ -111,7 +111,8 @@ model Animal {
   fotoUrl          String?
 
   // INDIVIDUAL: um animal identificado. GRUPO: várias cabeças (galpão, tanque)
-  // ou colmeias em um só registro. Em GRUPO, "peso" é o peso médio por cabeça.
+  // em um só registro, e "peso" é o peso médio por cabeça. COLMEIA: uma colônia
+  // de abelhas, com rainha e revisões; quantidade é sempre 1.
   registro         String    @default("INDIVIDUAL")
   quantidade       Int       @default(1)
 
@@ -145,6 +146,47 @@ model Animal {
 
   pesagens         Pesagem[]
   parcelasCusto    ParcelaCusto[]
+  rainhas          Rainha[]
+  revisoes         RevisaoColmeia[]
+}
+
+// Rainhas que a colmeia já teve. A atual é a que está com "fim" vazio; a API
+// garante que haja no máximo uma.
+model Rainha {
+  id          String    @id @default(cuid())
+  animalId    String
+  animal      Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  inicio      DateTime  @db.Date // quando assumiu a colmeia
+  nascimento  DateTime? @db.Date
+  origem      String    // NATURAL, CRIADA ou COMPRADA
+  marcacao    String?   // cor da marca
+  observacao  String?
+  fim         DateTime? @db.Date
+  motivoFim   String?   // MORTE, SUBSTITUICAO, ENXAMEACAO ou PERDIDA
+  createdAt   DateTime  @default(now())
+
+  @@index([animalId])
+}
+
+// Revisão da colmeia: saúde da rainha e da colônia no dia. Uma por dia.
+model RevisaoColmeia {
+  id             String    @id @default(cuid())
+  animalId       String
+  animal         Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  data           DateTime  @db.Date
+  rainha         String    // VISTA, SO_POSTURA ou NAO_ENCONTRADA
+  saudeRainha    String?   // SAUDAVEL, VELHA, FERIDA ou DOENTE; vazio = não avaliada
+  postura        String    // BOA, IRREGULAR ou AUSENTE
+  saudeColmeia   String    // SAUDAVEL, ATENCAO ou DOENTE
+  forca          String    // FRACA, MEDIA ou FORTE
+  reservas       String    // BAIXA ou ADEQUADA
+  problemas      String[]
+  tratamento     String?
+  observacao     String?
+  proximaRevisao DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+
+  @@unique([animalId, data])
 }
 
 // Histórico de peso. Animal.peso e Animal.dataUltimaPesagem repetem a mais recente.

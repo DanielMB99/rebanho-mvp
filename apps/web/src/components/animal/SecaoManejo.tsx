@@ -59,18 +59,20 @@ export default function SecaoManejo({
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div>
-          <label htmlFor="registro" className={labelClass}>Tipo de registro</label>
-          <select
-            id="registro"
-            className={inputClass}
-            value={valores['registro']}
-            onChange={(e) => setValor('registro', e.target.value)}
-          >
-            <option value="INDIVIDUAL">Animal identificado</option>
-            <option value="GRUPO">Grupo (galpão, tanque, colmeias)</option>
-          </select>
-        </div>
+        {valores['registro'] !== 'COLMEIA' && (
+          <div>
+            <label htmlFor="registro" className={labelClass}>Tipo de registro</label>
+            <select
+              id="registro"
+              className={inputClass}
+              value={valores['registro']}
+              onChange={(e) => setValor('registro', e.target.value)}
+            >
+              <option value="INDIVIDUAL">Animal identificado</option>
+              <option value="GRUPO">Grupo (galpão, tanque)</option>
+            </select>
+          </div>
+        )}
 
         {ehGrupo && (
           <div>

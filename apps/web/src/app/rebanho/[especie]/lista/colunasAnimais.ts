@@ -36,3 +36,11 @@ export const COLUNAS_PADRAO: Coluna[] = [
 // Chaves de localStorage (por tela)
 export const LS_COLUNAS = 'agrologix_animais_colunas';
 export const LS_ORDEM = 'agrologix_animais_ordem';
+
+// Colmeia não tem apelido, sexo nem idade própria
+export const FORA_DA_COLMEIA = new Set<ColunaId>(['nome', 'sexo', 'idade', 'quantidade']);
+export const ROTULOS_COLMEIA: Partial<Record<ColunaId, string>> = {
+  identificacao: 'Colmeia',
+  raca: 'Espécie de abelha',
+  pasto: 'Local',
+};
