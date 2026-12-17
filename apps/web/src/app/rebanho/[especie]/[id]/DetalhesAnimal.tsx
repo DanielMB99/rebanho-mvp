@@ -22,6 +22,7 @@ import AreaFormatada from '../../../../components/AreaFormatada';
 import PesoFormatado from '../../../../components/PesoFormatado';
 import ModalEdicaoAnimal from './ModalEdicaoAnimal';
 import PainelPesagens from './PainelPesagens';
+import PainelColmeia from './PainelColmeia';
 import { API_URL } from '@/utils/api';
 import { formatarData } from '@/utils/datas';
 
@@ -47,6 +48,7 @@ export default function DetalhesAnimal({
   const [modalEdicaoAberta, setModalEdicaoAberta] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState('');
+  const ehColmeia = animal.registro === 'COLMEIA';
 
   // ==========================================
   // CAMPOS PERSONALIZADOS (dadosExtras)
@@ -73,7 +75,7 @@ export default function DetalhesAnimal({
   // EXCLUIR (soft delete → lixeira)
   // ==========================================
   const handleExcluir = async () => {
-    if (!confirm(`Deseja enviar o animal ${animal.identificacao} para a lixeira?`)) return;
+    if (!confirm(`Deseja enviar ${ehColmeia ? 'a colmeia' : 'o animal'} ${animal.identificacao} para a lixeira?`)) return;
 
     setErro('');
     setExcluindo(true);
@@ -113,10 +115,10 @@ export default function DetalhesAnimal({
         </button>
         <div>
           <h1 className="text-2xl font-bold text-[#1b4332]">
-            Animal {animal.identificacao}
+            {ehColmeia ? 'Colmeia' : 'Animal'} {animal.identificacao}
           </h1>
           <p className="text-sm text-gray-500">
-            Detalhes do animal — {especieNome}
+            {ehColmeia ? 'Detalhes da colmeia' : 'Detalhes do animal'} — {especieNome}
           </p>
         </div>
       </div>
@@ -127,31 +129,35 @@ export default function DetalhesAnimal({
         </div>
       )}
 
+      {ehColmeia && <PainelColmeia colmeiaId={animal.id} />}
+
       {/* CARD DE DETALHES */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
 
         <div className="bg-gradient-to-r from-[#1b4332] to-[#2d6a4f] p-6 text-white flex items-center gap-4">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
-            <span className="text-3xl">🐂</span>
+            <span className="text-3xl">{ehColmeia ? '🐝' : '🐂'}</span>
           </div>
           <div>
-            <h2 className="text-2xl font-bold">Brinco: {animal.identificacao}</h2>
-            <p className="text-green-100 text-sm">{animal.nome || 'SEM NOME'}</p>
+            <h2 className="text-2xl font-bold">{ehColmeia ? 'Colmeia' : 'Brinco:'} {animal.identificacao}</h2>
+            <p className="text-green-100 text-sm">{ehColmeia ? animal.raca?.nome || 'ESPÉCIE NÃO INFORMADA' : animal.nome || 'SEM NOME'}</p>
           </div>
         </div>
 
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
 
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Layers size={14} /> Espécie
-            </p>
-            <p className="text-sm font-bold text-gray-900">{animal.especie?.nome || '-'}</p>
-          </div>
+          {!ehColmeia && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
+                <Layers size={14} /> Espécie
+              </p>
+              <p className="text-sm font-bold text-gray-900">{animal.especie?.nome || '-'}</p>
+            </div>
+          )}
 
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
             <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Tag size={14} /> Raça
+              <Tag size={14} /> {ehColmeia ? 'Espécie de abelha' : 'Raça'}
             </p>
             <p className="text-sm font-bold text-gray-900">{animal.raca?.nome || '-'}</p>
           </div>
@@ -161,10 +167,12 @@ export default function DetalhesAnimal({
             <p className="text-sm font-bold text-gray-900">{animal.categoria?.nome || '-'}</p>
           </div>
 
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Sexo</p>
-            <p className="text-sm font-bold text-gray-900">{animal.sexo || '-'}</p>
-          </div>
+          {!ehColmeia && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <p className="text-xs text-gray-500 font-medium uppercase mb-1">Sexo</p>
+              <p className="text-sm font-bold text-gray-900">{animal.sexo || '-'}</p>
+            </div>
+          )}
 
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
             <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
@@ -177,10 +185,10 @@ export default function DetalhesAnimal({
 
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
             <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <MapPin size={14} /> Pasto Atual
+              <MapPin size={14} /> {ehColmeia ? 'Apiário / Local' : 'Pasto Atual'}
             </p>
             <p className="text-sm font-bold text-[#1b4332]">
-              {animal.pasto?.nome || 'SEM PASTO'}
+              {animal.pasto?.nome || formularioConfig?.rotuloSemPasto || 'SEM PASTO'}
               {animal.pasto?.hectares ? (
                 <span className="text-gray-500 font-normal">
                   {' '}(<AreaFormatada areaHa={animal.pasto.hectares} />)
@@ -189,12 +197,14 @@ export default function DetalhesAnimal({
             </p>
           </div>
 
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Calendar size={14} /> Nascimento
-            </p>
-            <p className="text-sm font-bold text-gray-900">{formatarData(animal.dataNascimento)}</p>
-          </div>
+          {!ehColmeia && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
+                <Calendar size={14} /> Nascimento
+              </p>
+              <p className="text-sm font-bold text-gray-900">{formatarData(animal.dataNascimento)}</p>
+            </div>
+          )}
 
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
             <p className="text-xs text-gray-500 font-medium uppercase mb-1">Situação</p>
@@ -219,19 +229,21 @@ export default function DetalhesAnimal({
             </p>
           </div>
 
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Dna size={14} /> Genealogia
-            </p>
-            <p className="text-sm font-bold text-gray-900">
-              Pai: {animal.paiBrinco || '-'} · Mãe: {animal.maeBrinco || '-'}
-            </p>
-          </div>
+          {!ehColmeia && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
+                <Dna size={14} /> Genealogia
+              </p>
+              <p className="text-sm font-bold text-gray-900">
+                Pai: {animal.paiBrinco || '-'} · Mãe: {animal.maeBrinco || '-'}
+              </p>
+            </div>
+          )}
 
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
             <p className="text-xs text-gray-500 font-medium uppercase mb-1">Registro</p>
             <p className="text-sm font-bold text-gray-900">
-              {animal.registro === 'GRUPO' ? `Grupo de ${animal.quantidade}` : 'Animal identificado'}
+              {ehColmeia ? 'Colmeia' : animal.registro === 'GRUPO' ? `Grupo de ${animal.quantidade}` : 'Animal identificado'}
             </p>
           </div>
 

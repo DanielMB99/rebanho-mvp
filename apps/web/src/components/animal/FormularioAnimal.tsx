@@ -29,12 +29,15 @@ type FormularioAnimalProps = {
   formularioConfig?: any | null;
   animalInicial?: any | null;
   registroPadrao?: string;
-  onSucesso: () => void;
+  onSucesso: (animal: any) => void;
   onCancelar?: () => void;
 };
 
 // Campos que têm render especial (selects customizados)
 const CAMPOS_ESPECIAIS = new Set(['racaId', 'categoriaId', 'pastoId']);
+
+// Colmeia é uma colônia: não tem apelido nem sexo, e a rainha tem painel próprio
+const CAMPOS_FORA_DA_COLMEIA = new Set(['nome', 'sexo', 'dataNascimento', 'paiBrinco', 'maeBrinco', 'custom_rainha']);
 
 // Na edição o peso vem do histórico de pesagens, na tela do animal
 const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
@@ -100,8 +103,10 @@ export default function FormularioAnimal({
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
+  const ehColmeia = valores['registro'] === 'COLMEIA';
   const campoAparece = (c: any) =>
-    c.visivel !== false && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
+    c.visivel !== false &&
+    !(ehColmeia && CAMPOS_FORA_DA_COLMEIA.has(c.id)) && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
 
   const configTemOrigem = secoesOrdenadas.some((s: any) =>
     (s.campos || []).some((c: any) => c.id === 'origem' && campoAparece(c))
@@ -137,7 +142,7 @@ export default function FormularioAnimal({
     setErro('');
 
     if (semPasto) {
-      const ok = confirm(`O animal ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
+      const ok = confirm(`${ehColmeia ? 'A colmeia' : 'O animal'} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
       if (!ok) return;
     }
 
@@ -155,7 +160,7 @@ export default function FormularioAnimal({
         identificacao: String(valores['identificacao'] || '').replace(/\D/g, ''),
         nome: valores['nome'] || null,
         sisbov: valores['sisbov'] || null,
-        dataNascimento: valores['dataNascimento'] || null,
+        dataNascimento: ehColmeia ? null : valores['dataNascimento'] || null,
         sexo: valores['sexo'] || null,
         racaId: valores['racaId'] || null,
         categoriaId: valores['categoriaId'] || null,
@@ -197,7 +202,7 @@ export default function FormularioAnimal({
         throw new Error(data.error || 'Erro ao salvar.');
       }
 
-      onSucesso();
+      onSucesso(await res.json().catch(() => null));
     } catch (error: any) {
       setErro(error.message || 'Erro ao salvar.');
     } finally {
@@ -212,8 +217,8 @@ export default function FormularioAnimal({
     <div className="max-w-5xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-gray-200">
       <h1 className="text-2xl font-bold text-[#1b4332] mb-6 border-b pb-2">
         {modo === 'cadastro'
-          ? `Cadastro de ${especieNome} — Rebanho`
-          : `Editar ${especieNome} — Brinco ${animalInicial?.identificacao || ''}`}
+          ? ehColmeia ? 'Cadastro de colmeia' : `Cadastro de ${especieNome} — Rebanho`
+          : `Editar ${especieNome} — ${ehColmeia ? 'Colmeia' : 'Brinco'} ${animalInicial?.identificacao || ''}`}
       </h1>
 
       {erro && (

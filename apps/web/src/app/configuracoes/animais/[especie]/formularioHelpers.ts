@@ -31,7 +31,7 @@ export const ROTULOS_SEM_PASTO_PADRAO: Record<string, string> = {
   BUBALINOS: 'SEM PASTO',
   AVES: 'SEM GALPÃO',
   PEIXES: 'SEM TANQUE',
-  ABELHAS: 'SEM COLMEIA',
+  ABELHAS: 'SEM APIÁRIO',
 };
 
 // ------------------------------------------

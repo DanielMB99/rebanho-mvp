@@ -40,9 +40,10 @@ export default function CamposEspeciais({
   if (campo.id === 'racaId') {
     return (
       <div>
-        <label className={labelClass}>{campo.label}</label>
+        <label className={labelClass}>{campo.label}{campo.obrigatorio && ' *'}</label>
         <select
           className={`${inputClass} uppercase`}
+          required={campo.obrigatorio}
           value={valores['racaId'] || ''}
           onChange={(e) => setValor('racaId', e.target.value)}
         >
@@ -99,7 +100,7 @@ export default function CamposEspeciais({
           <div className="mt-2 flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
             <AlertTriangle size={14} className="mt-0.5" />
             <span>
-              O animal ficará {rotuloSemPasto}. Você poderá alocá-lo depois.
+              Ficará {rotuloSemPasto}. A alocação pode ser feita depois.
             </span>
           </div>
         )}

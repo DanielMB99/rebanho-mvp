@@ -11,6 +11,8 @@ import {
   COLUNAS_PADRAO,
   LS_COLUNAS,
   LS_ORDEM,
+  ROTULOS_COLMEIA,
+  FORA_DA_COLMEIA,
 } from './colunasAnimais';
 import { calcularIdade, getSituacaoColor } from './helpers';
 
@@ -25,6 +27,7 @@ type TabelaAnimaisProps = {
   onCliqueDuplo: (animal: any) => void;
   formatarPeso: (pesoKg: number | null | undefined) => string;
   rotuloSemPasto: string;
+  ehColmeia?: boolean;
 };
 
 // ==========================================
@@ -38,6 +41,7 @@ export default function TabelaAnimais({
   onCliqueDuplo,
   formatarPeso,
   rotuloSemPasto,
+  ehColmeia = false,
 }: TabelaAnimaisProps) {
   const lista = animais || [];
 
@@ -236,6 +240,8 @@ export default function TabelaAnimais({
     }
   };
 
+  const colunasVisiveis = ehColmeia ? colunas.filter((c) => !FORA_DA_COLMEIA.has(c.id)) : colunas;
+
   // ------------------------------------------
   // RENDERIZAÇÃO
   // ------------------------------------------
@@ -253,7 +259,7 @@ export default function TabelaAnimais({
               />
             </th>
 
-            {colunas.map((col) => {
+            {colunasVisiveis.map((col) => {
               const ordenando = colunaOrdenacao === col.id;
               return (
                 <th
@@ -269,7 +275,7 @@ export default function TabelaAnimais({
                   }`}
                 >
                   <span className="inline-flex items-center gap-1">
-                    {col.label}
+                    {(ehColmeia && ROTULOS_COLMEIA[col.id]) || col.label}
                     {ordenando && direcao && (
                       <span className="text-[#1b4332]">
                         {direcao === 'asc' ? (
@@ -290,10 +296,10 @@ export default function TabelaAnimais({
           {listaOrdenada.length === 0 ? (
             <tr>
               <td
-                colSpan={colunas.length + 1}
+                colSpan={colunasVisiveis.length + 1}
                 className="p-8 text-center text-gray-500 italic"
               >
-                Nenhum animal encontrado.
+                {ehColmeia ? 'Nenhuma colmeia encontrada.' : 'Nenhum animal encontrado.'}
               </td>
             </tr>
           ) : (
@@ -315,7 +321,7 @@ export default function TabelaAnimais({
                   />
                 </td>
 
-                {colunas.map((col) => (
+                {colunasVisiveis.map((col) => (
                   <td key={col.id} className="p-3 border-r border-gray-100">
                     {renderCelula(animal, col.id)}
                   </td>
