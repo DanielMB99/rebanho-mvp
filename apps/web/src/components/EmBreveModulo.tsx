@@ -66,8 +66,6 @@ export default function EmBreveModulo({
           <ArrowLeft size={16} /> {voltarTexto}
         </Link>
       </div>
-
-      {/* AVISO SOBRE LIMPEZA AUTOMÁTICA — mantido apenas se quiser; aqui removi pois é específico da lixeira */}
     </div>
   );
 }

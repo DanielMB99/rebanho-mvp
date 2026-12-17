@@ -99,7 +99,6 @@ Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-b
 apps/api/src/routes/    rotas REST
 apps/api/src/auth/      sessão, permissões e redefinição de senha
 apps/api/src/custos/    rateio e lançamento de despesas
-apps/api/src/cron/      limpeza da lixeira (ainda não é iniciada)
 apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
 apps/web/src/components/
@@ -113,7 +112,7 @@ apps/web/src/components/
 | Pesagens, lotes, ciclos, registro em grupo, compra do animal | Implementado |
 | Espécies, raças, categorias, formulário por espécie | Implementado |
 | Fazenda, usuários, unidades de medida | Implementado |
-| Lixeira de animais e pastos | Implementado; a limpeza após 90 dias ainda não é iniciada |
+| Lixeira de animais e pastos | Implementado; nada é apagado automaticamente, para preservar o histórico de custos |
 | Login | Implementado |
 | Permissões por papel | Só para a gestão de usuários |
 | Sanidade, genealogia, financeiro por espécie | Tela "em breve" |
