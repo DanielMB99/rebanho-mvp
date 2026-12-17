@@ -151,7 +151,7 @@ model Maquinario {
   marca       String?
   modelo      String?
   ano         Int?
-  valor       Float?
+  valor       Decimal?  @db.Decimal(14, 2)
   status      String    @default("ATIVO")
   createdAt   DateTime  @default(now())
 
@@ -167,7 +167,7 @@ model LancamentoFinanceiro {
   descricao   String
   tipo        String
   categoria   String?
-  valor       Float
+  valor       Decimal   @db.Decimal(14, 2)
   data        DateTime  @default(now())
   status      String    @default("ATIVO")
   createdAt   DateTime  @default(now())
@@ -185,7 +185,7 @@ model Funcionario {
   cargo       String?
   cpf         String?   @unique
   telefone    String?
-  salario     Float?
+  salario     Decimal?  @db.Decimal(14, 2)
   status      String    @default("ATIVO")
   createdAt   DateTime  @default(now())
 
