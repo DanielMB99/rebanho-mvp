@@ -1,3 +1,5 @@
+import { formatarReais } from '@/utils/custos';
+
 // ==========================================
 // TIPOS
 // ==========================================
@@ -16,7 +18,11 @@ export type DadosGeral = {
   topPastos?: any[];
   pesoMedioFormatado?: any[];
   areaPorEspecie?: any[];
+  despesasMes?: number | string;
+  equipe?: Equipe | null; // null para quem não é gestor
 };
+
+export type Equipe = { total: number; ativos: number; ferias: number; folha: number | string };
 
 export type CardDefinicao = {
   id: string;
@@ -55,6 +61,7 @@ export type CardDefinicao = {
   bgIcone: string;
   corIcone: string;
   emBreve?: boolean;
+  soGestor?: boolean;
   valor: (ctx: ContextoValores) => string | number;
 };
 
@@ -75,6 +82,8 @@ export type ContextoValores = {
   especiesCadastradas: number;
   especiesAtivas: number;
   pesoMedioGeralFmt: string;
+  despesasMes: number | string;
+  equipe: Equipe | null;
 };
 
 // ==========================================
@@ -112,6 +121,8 @@ export function calcularContexto(
     especiesCadastradas,
     especiesAtivas,
     pesoMedioGeralFmt,
+    despesasMes: dados.despesasMes ?? 0,
+    equipe: dados.equipe ?? null,
   };
 }
 
@@ -379,7 +390,7 @@ export const CARDS: CardDefinicao[] = [
     valor: () => '—',
   },
 
-  // ===== Grupo 7 — Financeiro (Em breve) =====
+  // ===== Grupo 7 — Financeiro =====
   {
     id: 'receitas-mes',
     titulo: 'Receitas do Mês',
@@ -394,13 +405,12 @@ export const CARDS: CardDefinicao[] = [
   {
     id: 'despesas-mes',
     titulo: 'Despesas do Mês',
-    subtitulo: 'Em breve',
+    subtitulo: 'Insumos, folha e demais gastos',
     icone: 'TrendingDown',
     borda: 'border-red-500',
     bgIcone: 'bg-red-50',
     corIcone: 'text-red-500',
-    emBreve: true,
-    valor: () => '—',
+    valor: (c) => formatarReais(c.despesasMes),
   },
   {
     id: 'saldo',
@@ -425,50 +435,50 @@ export const CARDS: CardDefinicao[] = [
     valor: () => '—',
   },
 
-  // ===== Grupo 8 — Funcionários (Em breve) =====
+  // ===== Grupo 8 — Funcionários (só gestores) =====
   {
     id: 'total-funcionarios',
     titulo: 'Total de Funcionários',
-    subtitulo: 'Em breve',
+    subtitulo: 'Todas as situações',
     icone: 'Users',
     borda: 'border-rose-500',
     bgIcone: 'bg-rose-50',
     corIcone: 'text-rose-500',
-    emBreve: true,
-    valor: () => '—',
+    soGestor: true,
+    valor: (c) => c.equipe?.total ?? '—',
   },
   {
     id: 'funcionarios-ativos',
     titulo: 'Funcionários Ativos',
-    subtitulo: 'Em breve',
+    subtitulo: 'Trabalhando agora',
     icone: 'UserCheck',
     borda: 'border-emerald-500',
     bgIcone: 'bg-emerald-50',
     corIcone: 'text-emerald-500',
-    emBreve: true,
-    valor: () => '—',
+    soGestor: true,
+    valor: (c) => c.equipe?.ativos ?? '—',
   },
   {
     id: 'funcionarios-ferias',
     titulo: 'Em Férias',
-    subtitulo: 'Em breve',
+    subtitulo: 'Afastados por férias',
     icone: 'Plane',
     borda: 'border-sky-500',
     bgIcone: 'bg-sky-50',
     corIcone: 'text-sky-500',
-    emBreve: true,
-    valor: () => '—',
+    soGestor: true,
+    valor: (c) => c.equipe?.ferias ?? '—',
   },
   {
     id: 'folha-mensal',
     titulo: 'Folha Mensal',
-    subtitulo: 'Em breve',
+    subtitulo: 'Pagamentos deste mês',
     icone: 'Wallet',
     borda: 'border-purple-500',
     bgIcone: 'bg-purple-50',
     corIcone: 'text-purple-500',
-    emBreve: true,
-    valor: () => '—',
+    soGestor: true,
+    valor: (c) => (c.equipe ? formatarReais(c.equipe.folha) : '—'),
   },
 ];
 

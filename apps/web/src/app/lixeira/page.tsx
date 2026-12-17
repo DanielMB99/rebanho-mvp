@@ -5,48 +5,17 @@
 // ==========================================
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, PawPrint, Sprout, Tractor, Wallet, Users, ChevronRight } from 'lucide-react';
-import { API_URL } from '@/utils/api';
+import { ArrowLeft, Trash2, PawPrint, Sprout, Tractor, Wallet, Users, Package, ChevronRight } from 'lucide-react';
+import { pedir } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (CENTRAL DE LIXEIRAS)
 // ==========================================
 export default function LixeiraCentral() {
-  const [qtdRebanho, setQtdRebanho] = useState<number>(0);
-  const [carregando, setCarregando] = useState(true);
-
-  // ==========================================
-  // CARREGA A CONTAGEM DO MÓDULO REBANHO
-  // (animais + pastos; insumos = 0 por enquanto)
-  // ==========================================
-  const carregarContagens = async () => {
-    setCarregando(true);
-    try {
-      let total = 0;
-
-      const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`);
-      if (resAnimais.ok) {
-        const arr = await resAnimais.json();
-        total += arr.length;
-      }
-
-      const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`);
-      if (resPastos.ok) {
-        const arr = await resPastos.json();
-        total += arr.length;
-      }
-
-      // Insumos: backend ainda não existe — soma 0
-      setQtdRebanho(total);
-    } catch (error) {
-      console.error("Erro ao carregar contagens da lixeira:", error);
-    } finally {
-      setCarregando(false);
-    }
-  };
+  const [contagem, setContagem] = useState<any | null>(null);
 
   useEffect(() => {
-    carregarContagens();
+    pedir('lixeira/contagem').then(setContagem).catch(() => {});
   }, []);
 
   // ==========================================
@@ -83,7 +52,7 @@ export default function LixeiraCentral() {
           <div className="flex-1">
             <p className="text-sm text-gray-500 font-medium">Rebanho</p>
             <p className="text-3xl font-bold text-gray-800">
-              {carregando ? '...' : qtdRebanho}
+              {contagem ? contagem.animais + contagem.pastos : '...'}
             </p>
             <p className="text-xs text-gray-400">itens excluídos</p>
           </div>
@@ -135,20 +104,39 @@ export default function LixeiraCentral() {
           <ChevronRight className="text-gray-300 group-hover:text-purple-500 transition-colors" size={28} />
         </Link>
 
-        {/* CARD FUNCIONÁRIOS */}
+        {/* CARD INSUMOS */}
         <Link
-          href="/lixeira/funcionarios"
-          className="group bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-rose-400 hover:shadow-md transition-all flex items-center gap-4"
+          href="/lixeira/insumos"
+          className="group bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-amber-400 hover:shadow-md transition-all flex items-center gap-4"
         >
-          <div className="w-14 h-14 bg-rose-50 rounded-full flex items-center justify-center">
-            <Users className="text-rose-500" size={28} />
+          <div className="w-14 h-14 bg-amber-50 rounded-full flex items-center justify-center">
+            <Package className="text-amber-500" size={28} />
           </div>
           <div className="flex-1">
-            <p className="text-sm text-gray-500 font-medium">Funcionários</p>
-            <p className="text-xs text-gray-400 mt-1">Acessar</p>
+            <p className="text-sm text-gray-500 font-medium">Insumos</p>
+            <p className="text-3xl font-bold text-gray-800">{contagem?.insumos ?? '...'}</p>
+            <p className="text-xs text-gray-400">itens excluídos</p>
           </div>
-          <ChevronRight className="text-gray-300 group-hover:text-rose-500 transition-colors" size={28} />
+          <ChevronRight className="text-gray-300 group-hover:text-amber-500 transition-colors" size={28} />
         </Link>
+
+        {/* CARD FUNCIONÁRIOS (só gestores recebem a contagem) */}
+        {typeof contagem?.funcionarios === 'number' && (
+          <Link
+            href="/lixeira/funcionarios"
+            className="group bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-rose-400 hover:shadow-md transition-all flex items-center gap-4"
+          >
+            <div className="w-14 h-14 bg-rose-50 rounded-full flex items-center justify-center">
+              <Users className="text-rose-500" size={28} />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm text-gray-500 font-medium">Funcionários</p>
+              <p className="text-3xl font-bold text-gray-800">{contagem.funcionarios}</p>
+              <p className="text-xs text-gray-400">itens excluídos</p>
+            </div>
+            <ChevronRight className="text-gray-300 group-hover:text-rose-500 transition-colors" size={28} />
+          </Link>
+        )}
 
       </div>
 

@@ -41,12 +41,14 @@ export default function DestinoDespesa({
   destino: d,
   cadeias,
   unico,
+  unidade,
   onMudar,
   onRemover,
 }: {
   destino: Destino;
   cadeias: any[];
   unico: boolean; // com um destino só, ele recebe o valor todo
+  unidade?: string; // do insumo: o destino recebe quantidade, não reais
   onMudar: (mudanca: Partial<Destino>) => void;
   onRemover: () => void;
 }) {
@@ -89,6 +91,12 @@ export default function DestinoDespesa({
         ? []
         : grupos[d.alvo as 'LOTE' | 'CICLO' | 'PASTO'];
 
+  // Insumo não tem valor por animal digitado: o custo sai do estoque
+  const rateioInicial = (item: any) => {
+    const padrao = item?.rateioPadrao ?? 'IGUAL';
+    return unidade && padrao === 'MANUAL' ? 'POR_CONSUMO' : padrao;
+  };
+
   const pedeInformado = d.rateio === 'POR_CONSUMO' || d.rateio === 'MANUAL';
 
   return (
@@ -122,7 +130,7 @@ export default function DestinoDespesa({
             onChange={(e) =>
               onMudar({
                 itemId: e.target.value,
-                rateio: cadeia.itens.find((i: any) => i.id === e.target.value)?.rateioPadrao ?? 'IGUAL',
+                rateio: rateioInicial(cadeia.itens.find((i: any) => i.id === e.target.value)),
                 informado: {},
               })
             }
@@ -138,12 +146,12 @@ export default function DestinoDespesa({
         {!unico && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <label className={rotulo} htmlFor={`valor-${d.chave}`}>Valor nesta cadeia (R$) *</label>
+              <label className={rotulo} htmlFor={`valor-${d.chave}`}>{unidade ? `Quantidade nesta cadeia (${unidade}) *` : 'Valor nesta cadeia (R$) *'}</label>
               <input
                 id={`valor-${d.chave}`}
                 type="number"
-                min="0.01"
-                step="0.01"
+                min={unidade ? '0.001' : '0.01'}
+                step={unidade ? '0.001' : '0.01'}
                 required
                 className={campo}
                 value={d.valor}
@@ -201,7 +209,7 @@ export default function DestinoDespesa({
               value={d.rateio}
               onChange={(e) => onMudar({ rateio: e.target.value, informado: {} })}
             >
-              {RATEIOS.map((r) => (
+              {RATEIOS.filter((r) => !unidade || r.valor !== 'MANUAL').map((r) => (
                 <option key={r.valor} value={r.valor}>{r.label}</option>
               ))}
             </select>

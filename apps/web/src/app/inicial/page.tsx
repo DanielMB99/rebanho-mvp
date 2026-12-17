@@ -56,14 +56,10 @@ async function getPastosAtivos() {
 
 async function getLixeira() {
   try {
-    let total = 0;
-    const resAnimais = await buscarNoServidor('lixeira/animais');
-    if (resAnimais.ok) total += (await resAnimais.json()).length;
-
-    const resPastos = await buscarNoServidor('lixeira/pastos');
-    if (resPastos.ok) total += (await resPastos.json()).length;
-
-    return total;
+    const res = await buscarNoServidor('lixeira/contagem');
+    if (!res.ok) return 0;
+    const contagem: Record<string, number | null> = await res.json();
+    return Object.values(contagem).reduce<number>((acc, n) => acc + (n ?? 0), 0);
   } catch {
     return 0;
   }
@@ -146,21 +142,21 @@ export default async function InicialPage() {
     },
     {
       nome: 'Funcionários',
-      descricao: 'Equipe e cargos',
+      descricao: 'Equipe e pagamentos',
       href: '/funcionarios',
       Icone: Users,
       corIcone: 'text-rose-600',
       bgIcone: 'bg-rose-50',
-      emBreve: true,
+      emBreve: false,
     },
     {
       nome: 'Insumos',
-      descricao: 'Estoque de insumos',
+      descricao: 'Compras, estoque e aplicação',
       href: '/insumos',
       Icone: Package,
       corIcone: 'text-amber-600',
       bgIcone: 'bg-amber-50',
-      emBreve: true,
+      emBreve: false,
     },
     {
       nome: 'Configurações',
@@ -292,7 +288,8 @@ export default async function InicialPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {modulos.map((m) => (
+          {/* Sem equipe na resposta, o usuário não é gestor */}
+          {modulos.filter((m) => m.href !== '/funcionarios' || dados?.equipe).map((m) => (
             <Link
               key={m.nome}
               href={m.href}
