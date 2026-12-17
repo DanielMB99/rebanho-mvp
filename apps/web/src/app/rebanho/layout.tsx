@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (LAYOUT DO REBANHO)
@@ -25,7 +26,7 @@ export default function RebanhoLayout({ children }: { children: React.ReactNode 
   useEffect(() => {
     const carregarEspecies = async () => {
       try {
-        const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+        const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
         if (res.ok) {
           const lista = await res.json();
           lista.sort(

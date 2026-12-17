@@ -17,6 +17,7 @@ import {
   Smile,
 } from 'lucide-react';
 import IconeEspecie from '../../../components/IconeEspecie';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // ÍCONES DISPONÍVEIS
@@ -93,7 +94,7 @@ export default function ConfiguracoesAnimais() {
   const carregarEspecies = async () => {
     setCarregando(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       if (res.ok) {
         const lista = await res.json();
         lista.sort(
@@ -145,7 +146,7 @@ export default function ConfiguracoesAnimais() {
         ordem: especies.map((e, idx) => ({ id: e.id, ordem: idx + 1 })),
       };
 
-      await fetch('http://127.0.0.1:3333/api/especies/ordem', {
+      await fetch(`${API_URL}/api/especies/ordem`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -167,7 +168,7 @@ export default function ConfiguracoesAnimais() {
 
     setCriandoEspecie(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', {
+      const res = await fetch(`${API_URL}/api/especies`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nome: nomeNovaEspecie.trim().toUpperCase() }),
@@ -202,7 +203,7 @@ export default function ConfiguracoesAnimais() {
 
     setRenomeando(true);
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${renomeandoId}/renomear`, {
+      const res = await fetch(`${API_URL}/api/especies/${renomeandoId}/renomear`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ novoNome: novoNome.trim().toUpperCase() }),
@@ -232,7 +233,7 @@ export default function ConfiguracoesAnimais() {
     }
 
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${esp.id}`, {
+      const res = await fetch(`${API_URL}/api/especies/${esp.id}`, {
         method: 'DELETE',
       });
 
@@ -262,7 +263,7 @@ export default function ConfiguracoesAnimais() {
     if (!iconeEditandoId) return;
     setSalvandoIcone(true);
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${iconeEditandoId}`, {
+      const res = await fetch(`${API_URL}/api/especies/${iconeEditandoId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ icone: iconeSelecionado }),

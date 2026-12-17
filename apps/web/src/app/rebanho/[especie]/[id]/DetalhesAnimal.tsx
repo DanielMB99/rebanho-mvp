@@ -21,6 +21,7 @@ import {
 import AreaFormatada from '../../../../components/AreaFormatada';
 import PesoFormatado from '../../../../components/PesoFormatado';
 import ModalEdicaoAnimal from './ModalEdicaoAnimal';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // HELPERS
@@ -87,7 +88,7 @@ export default function DetalhesAnimal({
     setErro('');
     setExcluindo(true);
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/animais/${animal.id}`, {
+      const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
         method: 'DELETE',
       });
 

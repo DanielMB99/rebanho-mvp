@@ -11,13 +11,14 @@ import GraficoBarras from '../../components/graficos/GraficoBarras';
 // Componentes de formatação e cards (src/components)
 import AreaFormatada from '../../components/AreaFormatada';
 import CardsResumo from '../../components/CardsResumo';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getDashboardGeral() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/dashboard/geral', { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/dashboard/geral`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {

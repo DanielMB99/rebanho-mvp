@@ -7,13 +7,14 @@ import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
 import GraficoPizza from '../../components/graficos/GraficoPizza';
 import GraficoDonut from '../../components/graficos/GraficoDonut';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getEspecies() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -39,8 +40,8 @@ async function getEstatisticas(especie?: string) {
 
   try {
     const url = especie
-      ? `http://127.0.0.1:3333/api/dashboard/estatisticas?especie=${especie}`
-      : 'http://127.0.0.1:3333/api/dashboard/estatisticas';
+      ? `${API_URL}/api/dashboard/estatisticas?especie=${especie}`
+      : `${API_URL}/api/dashboard/estatisticas`;
 
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return padrao;

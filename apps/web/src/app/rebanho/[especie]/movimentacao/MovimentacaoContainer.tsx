@@ -10,6 +10,7 @@ import TabelaMovimentacao from './TabelaMovimentacao';
 import CardMovimentacao from './CardMovimentacao';
 import CardMovimentacaoLote from './CardMovimentacaoLote';
 import CardMovimentacaoPasto from './CardMovimentacaoPasto';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL
@@ -36,13 +37,13 @@ export default function MovimentacaoContainer({
   // ==========================================
   const carregarDados = async () => {
     const resAnimais = await fetch(
-      `http://127.0.0.1:3333/api/animais?especie=${especie}`,
+      `${API_URL}/api/animais?especie=${especie}`,
       { cache: 'no-store' }
     );
     if (resAnimais.ok) setAnimais(await resAnimais.json());
 
     const resPastos = await fetch(
-      `http://127.0.0.1:3333/api/pastos?status=ATIVO&especie=${especie}`,
+      `${API_URL}/api/pastos?status=ATIVO&especie=${especie}`,
       { cache: 'no-store' }
     );
     if (resPastos.ok) setPastos(await resPastos.json());
@@ -75,7 +76,7 @@ export default function MovimentacaoContainer({
   // FUNÇÕES DE MOVIMENTAÇÃO
   // ==========================================
   const handleMoverIndividual = async (animalId: string, pastoDestinoId: string) => {
-    const res = await fetch('http://127.0.0.1:3333/api/animais/mover', {
+    const res = await fetch(`${API_URL}/api/animais/mover`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ animaisIds: [animalId], pastoDestinoId }),
@@ -88,7 +89,7 @@ export default function MovimentacaoContainer({
   };
 
   const handleMoverLote = async (animaisIds: string[], pastoDestinoId: string) => {
-    const res = await fetch('http://127.0.0.1:3333/api/animais/mover', {
+    const res = await fetch(`${API_URL}/api/animais/mover`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ animaisIds, pastoDestinoId }),
@@ -107,7 +108,7 @@ export default function MovimentacaoContainer({
 
     const animaisIds = animaisNoPasto.map((a) => a.id);
 
-    const res = await fetch('http://127.0.0.1:3333/api/animais/mover', {
+    const res = await fetch(`${API_URL}/api/animais/mover`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ animaisIds, pastoDestinoId }),

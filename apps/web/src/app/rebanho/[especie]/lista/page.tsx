@@ -8,6 +8,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
 import TabelaAnimais from './TabelaAnimais';
 import { ROTULOS_SEM_PASTO_PADRAO } from './helpers';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (CONTAINER)
@@ -34,7 +35,7 @@ export default function ListaAnimais() {
   // BUSCA DE DADOS (animais)
   // ==========================================
   const carregarAnimais = async () => {
-    const res = await fetch(`http://127.0.0.1:3333/api/animais?especie=${especie}`, {
+    const res = await fetch(`${API_URL}/api/animais?especie=${especie}`, {
       cache: 'no-store',
     });
     if (res.ok) setAnimais(await res.json());
@@ -49,7 +50,7 @@ export default function ListaAnimais() {
   // ==========================================
   const carregarRotuloSemPasto = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       if (res.ok) {
         const lista = await res.json();
         const esp = lista.find((e: any) => e.id === especie);
@@ -91,7 +92,7 @@ export default function ListaAnimais() {
   const excluirSelecionados = async () => {
     if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} animal(is)?`)) return;
     for (const id of selecionados) {
-      await fetch(`http://127.0.0.1:3333/api/animais/${id}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/animais/${id}`, { method: 'DELETE' });
     }
     setSelecionados([]);
     carregarAnimais();

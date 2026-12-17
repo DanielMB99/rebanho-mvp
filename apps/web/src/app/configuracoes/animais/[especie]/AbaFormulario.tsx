@@ -9,6 +9,7 @@ import {
   ROTULOS_SEM_PASTO_PADRAO,
   montarFormularioConfigFinal,
 } from './formularioHelpers';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -40,7 +41,7 @@ export default function AbaFormulario({
   const salvarFormulario = async () => {
     try {
       // Busca o config atual da espécie (para mesclar)
-      const resEsp = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+      const resEsp = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       const todas = resEsp.ok ? await resEsp.json() : [];
       const obj = todas.find((e: any) => e.id === especie);
       const configAtual = obj?.formularioConfig ?? formularioConfigAtual;
@@ -52,7 +53,7 @@ export default function AbaFormulario({
         especie
       );
 
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${especie}`, {
+      const res = await fetch(`${API_URL}/api/especies/${especie}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ formularioConfig: configFinal }),

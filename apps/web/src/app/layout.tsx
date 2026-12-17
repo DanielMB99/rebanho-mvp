@@ -16,6 +16,7 @@ import {
   NOME_FAZENDA_PADRAO,
   EVENTO_NOME_FAZENDA,
 } from '../utils/fazenda';
+import { API_URL } from '@/utils/api';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -49,10 +50,10 @@ export default function RootLayout({
     try {
       let total = 0;
 
-      const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais');
+      const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`);
       if (resAnimais.ok) total += (await resAnimais.json()).length;
 
-      const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos');
+      const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`);
       if (resPastos.ok) total += (await resPastos.json()).length;
 
       setBadgeLixeira(total);

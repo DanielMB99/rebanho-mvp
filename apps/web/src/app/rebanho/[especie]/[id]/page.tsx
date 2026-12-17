@@ -3,30 +3,31 @@
 // ==========================================
 import { notFound } from 'next/navigation';
 import DetalhesAnimal from './DetalhesAnimal';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // BUSCA DOS DADOS AUXILIARES
 // ==========================================
 async function getDadosAuxiliares(especieFormatada: string) {
   try {
-    const resEspecies = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    const resEspecies = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
     const especies = resEspecies.ok ? await resEspecies.json() : [];
     const especieAtual = especies.find((e: any) => e.id === especieFormatada);
 
     const resRacas = await fetch(
-      `http://127.0.0.1:3333/api/racas?especie=${especieFormatada}`,
+      `${API_URL}/api/racas?especie=${especieFormatada}`,
       { cache: 'no-store' }
     );
     const racas = resRacas.ok ? await resRacas.json() : [];
 
     const resCategorias = await fetch(
-      `http://127.0.0.1:3333/api/categorias?especie=${especieFormatada}`,
+      `${API_URL}/api/categorias?especie=${especieFormatada}`,
       { cache: 'no-store' }
     );
     const categorias = resCategorias.ok ? await resCategorias.json() : [];
 
     const resPastos = await fetch(
-      `http://127.0.0.1:3333/api/pastos?status=ATIVO&especie=${especieFormatada}`,
+      `${API_URL}/api/pastos?status=ATIVO&especie=${especieFormatada}`,
       { cache: 'no-store' }
     );
     const pastos = resPastos.ok ? await resPastos.json() : [];
@@ -47,7 +48,7 @@ async function getDadosAuxiliares(especieFormatada: string) {
 // ==========================================
 async function getAnimal(id: string) {
   try {
-    const res = await fetch(`http://127.0.0.1:3333/api/animais/${id}`, { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/animais/${id}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {

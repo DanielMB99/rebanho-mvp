@@ -13,6 +13,7 @@ import {
   pastoCompativelComSituacao,
   valoresIniciais,
 } from './formularioHelpers';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -149,8 +150,8 @@ export default function FormularioAnimal({
 
       const url =
         modo === 'cadastro'
-          ? 'http://127.0.0.1:3333/api/animais'
-          : `http://127.0.0.1:3333/api/animais/${animalInicial?.id}`;
+          ? `${API_URL}/api/animais`
+          : `${API_URL}/api/animais/${animalInicial?.id}`;
 
       const method = modo === 'cadastro' ? 'POST' : 'PUT';
 
