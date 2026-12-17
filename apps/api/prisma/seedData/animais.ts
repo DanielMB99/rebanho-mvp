@@ -16,6 +16,17 @@ const situacoesAnimais = [
   { situacao: 'TRANSFERIDO', status: 'INATIVO' },
 ];
 
+// Categorias que só existem para um sexo; nas demais o sexo é sorteado
+const SEXO_POR_CATEGORIA: Record<string, string> = {
+  MATRIZ: 'FEMEA',
+  POSTURA: 'FEMEA',
+  RAINHA: 'FEMEA',
+  TOURO: 'MACHO',
+  REPRODUTOR: 'MACHO',
+  'CACHAÇO': 'MACHO',
+  'GARANHÃO': 'MACHO',
+};
+
 // Escolhe um pasto compatível com a situação do animal
 function escolherPasto(pastosAtivos: any[], especieId: string, situacao: string) {
   const compat = pastosAtivos.filter((p) => {
@@ -37,7 +48,7 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
       const nome = esp.nomes[(i - 1) % esp.nomes.length];
       const brinco = `${esp.prefixoBrinco}${String(i).padStart(3, '0')}`;
       const raca = escolher(esp.racas);
-      const categoria = escolher(esp.categorias);
+      const categoria = escolher<string>(esp.categorias);
 
       const situacaoObj = escolher(situacoesAnimais);
       const isInativo = situacaoObj.status === 'INATIVO';
@@ -54,7 +65,7 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
         create: {
           identificacao: brinco,
           nome: nome.toUpperCase(),
-          sexo: escolher(['MACHO', 'FEMEA']),
+          sexo: SEXO_POR_CATEGORIA[categoria] ?? escolher(['MACHO', 'FEMEA']),
           peso,
           especieId: esp.id,
           racaId: `${esp.id}_${raca}`,
