@@ -143,6 +143,44 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
+  // ROTA POST: MOVER VÁRIOS PASTOS PARA A LIXEIRA
+  // Ou todos são excluídos, ou nenhum
+  // ==========================================
+  router.post('/excluir-massa', async (req, res) => {
+    try {
+      const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))] as string[] : [];
+      if (ids.length === 0) {
+        return res.status(400).json({ error: 'Selecione pelo menos um pasto.' });
+      }
+
+      const pastos = await prisma.pasto.findMany({
+        where: { id: { in: ids }, deletado: false },
+        include: { _count: { select: { animais: { where: { deletado: false } } } } },
+      });
+      if (pastos.length !== ids.length) {
+        return res.status(404).json({ error: 'Algum pasto selecionado não existe mais. Atualize a lista.' });
+      }
+
+      const ocupados = pastos.filter((p) => p._count.animais > 0);
+      if (ocupados.length > 0) {
+        const nomes = ocupados.map((p) => p.nome).join(', ');
+        return res.status(400).json({
+          error: `Nenhum pasto foi excluído. Mova antes os animais de: ${nomes}.`,
+        });
+      }
+
+      const { count } = await prisma.pasto.updateMany({
+        where: { id: { in: ids } },
+        data: { deletado: true, deletadoEm: new Date() },
+      });
+      res.json({ message: `${count} pasto(s) enviado(s) para a lixeira.` });
+    } catch (error) {
+      console.error('Erro ao excluir pastos:', error);
+      res.status(500).json({ error: 'Erro ao excluir pastos.' });
+    }
+  });
+
+  // ==========================================
   // ROTA DELETE: MOVER PASTO PARA A LIXEIRA
   // ==========================================
   router.delete('/:id', async (req, res) => {

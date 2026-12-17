@@ -12,7 +12,7 @@ docker compose up -d --build --wait
 docker compose run --rm seed   # opcional: dados de demonstração
 ```
 
-Abra http://localhost:3000/inicial.
+Abra http://localhost:3000. No primeiro acesso, a tela pede os dados do administrador; crie-o antes de expor a porta para outras pessoas.
 
 | Comando | O que faz |
 |---|---|
@@ -53,6 +53,18 @@ Não use `prisma db push`: ele altera o banco sem registrar a mudança. Um banco
 docker compose run --rm --no-deps migrate node_modules/.bin/prisma migrate resolve --applied 20261217000000_inicial
 ```
 
+## Acesso
+
+- **Sessão:** dura 7 dias, em cookie `httpOnly`. O banco guarda só o hash do token.
+- **Permissões:** só `ADMIN` gerencia usuários. `GERENTE` e `OPERADOR` acessam todo o resto, por enquanto sem diferença entre eles.
+- **Rotas novas na API:** ficam depois de `exigirSessao` em `apps/api/src/server.ts`, para já nascerem fechadas.
+- **Páginas do servidor no Next:** usam `buscarNoServidor` (`apps/web/src/utils/apiServidor.ts`), que repassa a sessão.
+- **Senha esquecida:** gera uma nova e mostra no terminal:
+
+```bash
+docker compose run --rm api node_modules/.bin/tsx src/auth/redefinirSenha.ts email@exemplo.com
+```
+
 ## Regras do rebanho
 
 - **Peso:** vem da pesagem mais recente. Há no máximo uma pesagem por animal e dia; repetir a data corrige a anterior.
@@ -85,8 +97,8 @@ Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-b
 
 ```
 apps/api/src/routes/    rotas REST
+apps/api/src/auth/      sessão, permissões e redefinição de senha
 apps/api/src/custos/    rateio e lançamento de despesas
-apps/api/src/cron/      limpeza da lixeira (ainda não é iniciada)
 apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
 apps/web/src/components/
@@ -100,8 +112,9 @@ apps/web/src/components/
 | Pesagens, lotes, ciclos, registro em grupo, compra do animal | Implementado |
 | Espécies, raças, categorias, formulário por espécie | Implementado |
 | Fazenda, usuários, unidades de medida | Implementado |
-| Lixeira de animais e pastos | Implementado; a limpeza após 90 dias ainda não é iniciada |
-| Login e permissões | Não existe; a API é aberta |
+| Lixeira de animais e pastos | Implementado; nada é apagado automaticamente, para preservar o histórico de custos |
+| Login | Implementado |
+| Permissões por papel | Só para a gestão de usuários |
 | Sanidade, genealogia, financeiro por espécie | Tela "em breve" |
 | Cadeias de insumos, despesas e rateio | Implementado |
 | Plantação, maquinário, receitas, funcionários | Tabela no banco e tela "em breve", sem API |

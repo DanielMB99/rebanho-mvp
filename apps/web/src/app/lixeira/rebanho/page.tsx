@@ -5,7 +5,7 @@
 // ==========================================
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse, Package, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse, Package } from 'lucide-react';
 import { API_URL } from '@/utils/api';
 
 // ==========================================
@@ -82,7 +82,7 @@ export default function LixeiraRebanho() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Lixeira - Rebanho</h1>
-          <p className="text-sm text-gray-500">Restaure itens excluídos ou aguarde a limpeza automática (90 dias).</p>
+          <p className="text-sm text-gray-500">Restaure animais e pastos excluídos.</p>
         </div>
       </div>
 
@@ -248,16 +248,10 @@ export default function LixeiraRebanho() {
         )}
       </div>
 
-      {/* AVISO SOBRE LIMPEZA AUTOMÁTICA */}
-      <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
-        <div className="flex items-center gap-3">
-          <AlertTriangle className="text-yellow-600" size={24} />
-          <div>
-            <p className="font-bold text-yellow-800">Atenção!</p>
-            <p className="text-sm text-yellow-700">Itens na lixeira há mais de 90 dias são removidos permanentemente do sistema.</p>
-          </div>
-        </div>
-      </div>
+      {/* RETENÇÃO */}
+      <p className="text-sm text-gray-500">
+        Os itens ficam na lixeira até serem restaurados. Nada é apagado automaticamente.
+      </p>
 
     </div>
   );

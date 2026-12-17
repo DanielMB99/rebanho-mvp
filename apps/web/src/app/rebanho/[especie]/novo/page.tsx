@@ -2,7 +2,7 @@
 // IMPORTAÇÕES
 // ==========================================
 import FormularioCadastro from './FormularioCadastro';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // FUNÇÃO PARA BUSCAR OS DADOS AUXILIARES
@@ -10,29 +10,20 @@ import { API_URL } from '@/utils/api';
 async function getDadosAuxiliares(especieFormatada: string) {
   try {
     // 1. Busca as espécies cadastradas
-    const resEspecies = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
+    const resEspecies = await buscarNoServidor('especies');
     const especies = resEspecies.ok ? await resEspecies.json() : [];
     const especieAtual = especies.find((e: any) => e.id === especieFormatada);
 
     // 2. Busca as raças FILTRADAS pela espécie atual
-    const resRacas = await fetch(
-      `${API_URL}/api/racas?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resRacas = await buscarNoServidor(`racas?especie=${especieFormatada}`);
     const racas = resRacas.ok ? await resRacas.json() : [];
 
     // 3. Busca as categorias FILTRADAS pela espécie atual
-    const resCategorias = await fetch(
-      `${API_URL}/api/categorias?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resCategorias = await buscarNoServidor(`categorias?especie=${especieFormatada}`);
     const categorias = resCategorias.ok ? await resCategorias.json() : [];
 
     // 4. Busca os pastos ATIVOS E COMPATÍVEIS com a espécie atual
-    const resPastos = await fetch(
-      `${API_URL}/api/pastos?status=ATIVO&especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resPastos = await buscarNoServidor(`pastos?status=ATIVO&especie=${especieFormatada}`);
     const pastos = resPastos.ok ? await resPastos.json() : [];
 
     return {

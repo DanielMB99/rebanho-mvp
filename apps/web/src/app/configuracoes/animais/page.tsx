@@ -290,12 +290,12 @@ export default function ConfiguracoesAnimais() {
       {/* CABEÇALHO */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link href="/configuracoes" className="text-gray-300 hover:text-white transition-colors">
+          <Link href="/configuracoes" className="text-gray-400 hover:text-gray-800 transition-colors">
             <ArrowLeft size={28} />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-white">Configurações de Animais</h1>
-            <p className="text-sm text-gray-300">
+            <h1 className="text-2xl font-bold text-gray-800">Configurações de Animais</h1>
+            <p className="text-sm text-gray-500">
               Selecione uma espécie para gerenciar suas Raças e Categorias. Arraste os cards para reordenar.
             </p>
           </div>
@@ -325,14 +325,14 @@ export default function ConfiguracoesAnimais() {
         </div>
       )}
 
-      {salvandoOrdem && <div className="text-xs text-gray-300">Salvando nova ordem...</div>}
+      {salvandoOrdem && <div className="text-xs text-gray-500">Salvando nova ordem...</div>}
 
       {/* GRID DE CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {carregando ? (
-          <p className="text-gray-300 italic col-span-3 text-center py-10">Carregando...</p>
+          <p className="text-gray-500 italic col-span-3 text-center py-10">Carregando...</p>
         ) : especies.length === 0 ? (
-          <p className="text-gray-300 italic col-span-3 text-center py-10">Nenhuma espécie cadastrada.</p>
+          <p className="text-gray-500 italic col-span-3 text-center py-10">Nenhuma espécie cadastrada.</p>
         ) : (
           especies.map((esp) => (
             <div

@@ -66,3 +66,11 @@ export function lerCompra(corpo: any): { dataCompra: Date | null; valorCompra: s
   }
   return { dataCompra, valorCompra };
 }
+
+// O bcrypt ignora o que passa de 72 bytes
+export function lerSenha(valor: unknown): string {
+  const senha = typeof valor === 'string' ? valor : '';
+  if (senha.length < 8) throw new ErroValidacao('A senha precisa ter pelo menos 8 caracteres.');
+  if (Buffer.byteLength(senha) > 72) throw new ErroValidacao('A senha é longa demais.');
+  return senha;
+}

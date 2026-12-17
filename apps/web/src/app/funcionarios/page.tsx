@@ -11,8 +11,8 @@ export default function FuncionariosPage() {
       Icone={Users}
       corIcone="text-rose-500"
       corFundoIcone="bg-rose-50"
-      voltarHref="/"
-      voltarTexto="Voltar para a Visão Geral"
+      voltarHref="/inicial"
+      voltarTexto="Voltar para o início"
     />
   );
 }

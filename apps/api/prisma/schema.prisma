@@ -373,4 +373,17 @@ model Usuario {
 
   deletado       Boolean   @default(false)
   deletadoEm     DateTime?
+
+  sessoes        Sessao[]
+}
+
+// Sessão de login. Guarda só o hash do token que está no cookie.
+model Sessao {
+  tokenHash String   @id
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiraEm  DateTime
+
+  @@index([usuarioId])
 }

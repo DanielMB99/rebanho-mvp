@@ -5,6 +5,7 @@
 // IMPORTAÇÕES
 // ==========================================
 import { usePathname } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 import { obterTituloRota } from './titulosRota';
 
 // ==========================================
@@ -12,12 +13,14 @@ import { obterTituloRota } from './titulosRota';
 // ==========================================
 type HeaderProps = {
   nomeFazenda: string;
+  nomeUsuario?: string;
+  onSair: () => void;
 };
 
 // ==========================================
 // COMPONENTE
 // ==========================================
-export default function Header({ nomeFazenda }: HeaderProps) {
+export default function Header({ nomeFazenda, nomeUsuario, onSair }: HeaderProps) {
   const pathname = usePathname();
   const { titulo, Icone } = obterTituloRota(pathname);
 
@@ -38,6 +41,15 @@ export default function Header({ nomeFazenda }: HeaderProps) {
           Fazenda Ativa
           <span className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></span>
         </span>
+        {nomeUsuario && (
+          <span className="text-gray-700 border-l border-gray-200 pl-4">{nomeUsuario}</span>
+        )}
+        <button
+          onClick={onSair}
+          className="flex items-center gap-1.5 text-gray-600 hover:text-[#1b4332] font-medium"
+        >
+          <LogOut size={16} /> Sair
+        </button>
       </div>
     </header>
   );

@@ -3,33 +3,24 @@
 // ==========================================
 import { notFound } from 'next/navigation';
 import DetalhesAnimal from './DetalhesAnimal';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // BUSCA DOS DADOS AUXILIARES
 // ==========================================
 async function getDadosAuxiliares(especieFormatada: string) {
   try {
-    const resEspecies = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
+    const resEspecies = await buscarNoServidor('especies');
     const especies = resEspecies.ok ? await resEspecies.json() : [];
     const especieAtual = especies.find((e: any) => e.id === especieFormatada);
 
-    const resRacas = await fetch(
-      `${API_URL}/api/racas?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resRacas = await buscarNoServidor(`racas?especie=${especieFormatada}`);
     const racas = resRacas.ok ? await resRacas.json() : [];
 
-    const resCategorias = await fetch(
-      `${API_URL}/api/categorias?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resCategorias = await buscarNoServidor(`categorias?especie=${especieFormatada}`);
     const categorias = resCategorias.ok ? await resCategorias.json() : [];
 
-    const resPastos = await fetch(
-      `${API_URL}/api/pastos?status=ATIVO&especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    const resPastos = await buscarNoServidor(`pastos?status=ATIVO&especie=${especieFormatada}`);
     const pastos = resPastos.ok ? await resPastos.json() : [];
 
     return {
@@ -48,7 +39,7 @@ async function getDadosAuxiliares(especieFormatada: string) {
 // ==========================================
 async function getAnimal(id: string) {
   try {
-    const res = await fetch(`${API_URL}/api/animais/${id}`, { cache: 'no-store' });
+    const res = await buscarNoServidor(`animais/${id}`);
     if (!res.ok) return null;
     return res.json();
   } catch {

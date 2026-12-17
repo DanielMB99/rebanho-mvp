@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, Plus, X, Pencil, Trash2, MoreVertical } from 'lucide-react';
 import TabelaUsuarios from './TabelaUsuarios';
 import FormularioUsuario from './FormularioUsuario';
-import { API_URL } from '@/utils/api';
+import { pedir } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE
@@ -32,10 +32,10 @@ export default function ConfiguracoesUsuarios() {
   // ==========================================
   const carregarUsuarios = async () => {
     try {
-      const res = await fetch(`${API_URL}/api/usuarios`, { cache: 'no-store' });
-      if (res.ok) setUsuarios(await res.json());
-    } catch {
+      setUsuarios(await pedir('usuarios'));
+    } catch (error: any) {
       setUsuarios([]);
+      setMensagem({ texto: error.message, tipo: 'erro' });
     }
   };
 
@@ -65,9 +65,15 @@ export default function ConfiguracoesUsuarios() {
   const excluirSelecionados = async () => {
     if (!confirm(`Excluir ${selecionados.length} usuário(s)?`)) return;
 
+    const erros: string[] = [];
     for (const id of selecionados) {
-      await fetch(`${API_URL}/api/usuarios/${id}`, { method: 'DELETE' });
+      try {
+        await pedir(`usuarios/${id}`, 'DELETE');
+      } catch (error: any) {
+        erros.push(`${usuarios.find((u) => u.id === id)?.nome}: ${error.message}`);
+      }
     }
+    if (erros.length > 0) setMensagem({ texto: erros.join(' '), tipo: 'erro' });
 
     setSelecionados([]);
     carregarUsuarios();
@@ -107,7 +113,11 @@ export default function ConfiguracoesUsuarios() {
     setUsuarioSelecionado(null);
     if (!confirm(`Excluir o usuário ${u.nome}?`)) return;
 
-    await fetch(`${API_URL}/api/usuarios/${u.id}`, { method: 'DELETE' });
+    try {
+      await pedir(`usuarios/${u.id}`, 'DELETE');
+    } catch (error: any) {
+      setMensagem({ texto: error.message, tipo: 'erro' });
+    }
     carregarUsuarios();
   };
 
@@ -120,12 +130,12 @@ export default function ConfiguracoesUsuarios() {
       {/* CABEÇALHO */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link href="/configuracoes" className="text-gray-300 hover:text-white transition-colors">
+          <Link href="/configuracoes" className="text-gray-400 hover:text-gray-800 transition-colors">
             <ArrowLeft size={28} />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-white">Usuários</h1>
-            <p className="text-sm text-gray-300">
+            <h1 className="text-2xl font-bold text-gray-800">Usuários</h1>
+            <p className="text-sm text-gray-500">
               Gerencie quem tem acesso ao sistema.
             </p>
           </div>

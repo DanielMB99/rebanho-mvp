@@ -226,7 +226,7 @@ export default function FormularioUsuario({
                   placeholder={
                     editando
                       ? 'Deixe em branco para manter a senha atual'
-                      : 'Defina uma senha (opcional)'
+                      : 'Mínimo de 8 caracteres; sem senha, não entra no sistema'
                   }
                   autoComplete="new-password"
                 />
