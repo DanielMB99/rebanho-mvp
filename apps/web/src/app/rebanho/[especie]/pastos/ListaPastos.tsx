@@ -9,6 +9,7 @@ import TabelaPastos from './TabelaPastos';
 import CardPastos from './CardPastos';
 import CardPastosAcoes from './CardPastosAcoes';
 import FormularioCadastroPasto from './FormularioCadastroPasto';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -40,7 +41,7 @@ export default function ListaPastos({
   const recarregar = async () => {
     try {
       const res = await fetch(
-        `http://127.0.0.1:3333/api/pastos?especie=${especieAtual}`,
+        `${API_URL}/api/pastos?especie=${especieAtual}`,
         { cache: 'no-store' }
       );
       if (res.ok) setPastos(await res.json());
@@ -77,7 +78,7 @@ export default function ListaPastos({
     }
 
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/pastos/excluir-massa', {
+      const res = await fetch(`${API_URL}/api/pastos/excluir-massa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: selecionados }),
@@ -110,7 +111,7 @@ export default function ListaPastos({
     }
 
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/pastos/${pasto.id}`, {
+      const res = await fetch(`${API_URL}/api/pastos/${pasto.id}`, {
         method: 'DELETE',
       });
 

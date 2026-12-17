@@ -5,41 +5,69 @@
 import { PrismaClient } from '@prisma/client';
 
 // ==========================================
-// CONTAGENS DE STATUS E SITUAÇÃO
+// PESOS: um registro em GRUPO vale por "quantidade" cabeças,
+// e o peso dele é a média por cabeça.
+// ==========================================
+type AnimalPeso = { peso: number | null; quantidade: number };
+
+export function resumirPesos(animais: AnimalPeso[]) {
+  let total = 0;
+  let cabecas = 0;
+  for (const a of animais) {
+    if (!a.peso || a.peso <= 0) continue;
+    total += a.peso * a.quantidade;
+    cabecas += a.quantidade;
+  }
+  // Uma casa, meio para cima; o toFixed descarta o resíduo binário (18.499999 -> 18.5)
+  const arredondar = (v: number) => Math.round(Number((v * 10).toFixed(6))) / 10;
+  return {
+    cabecas,
+    pesoTotal: arredondar(total),
+    pesoMedio: cabecas > 0 ? arredondar(total / cabecas) : null,
+  };
+}
+
+export async function calcularPesos(prisma: PrismaClient, filtroAnimal: any) {
+  return resumirPesos(
+    await prisma.animal.findMany({
+      where: filtroAnimal,
+      select: { peso: true, quantidade: true },
+    })
+  );
+}
+
+// Cabeças em cada pasto (pastoId -> total)
+export async function cabecasPorPasto(prisma: PrismaClient) {
+  const linhas = await prisma.animal.groupBy({
+    by: ['pastoId'],
+    where: { deletado: false, pastoId: { not: null } },
+    _sum: { quantidade: true },
+  });
+  return new Map(linhas.map((l) => [l.pastoId as string, l._sum.quantidade ?? 0]));
+}
+
+// ==========================================
+// CONTAGENS DE STATUS E SITUAÇÃO (em cabeças)
 // ==========================================
 export async function contarStatusESituacao(prisma: PrismaClient, filtroAnimal: any) {
-  const [
-    totalAnimais,
-    animaisAtivos,
-    animaisBloqueados,
-    animaisInativos,
-    animaisVendidos,
-    animaisMortos,
-    animaisTransferidos,
-    animaisEmTratamento,
-    animaisEmQuarentena,
-  ] = await Promise.all([
-    prisma.animal.count({ where: filtroAnimal }),
-    prisma.animal.count({ where: { ...filtroAnimal, status: 'ATIVO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, status: 'BLOQUEADO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, status: 'INATIVO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, situacao: 'VENDIDO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, situacao: 'MORTO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, situacao: 'TRANSFERIDO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, situacao: 'EM TRATAMENTO' } }),
-    prisma.animal.count({ where: { ...filtroAnimal, situacao: 'EM QUARENTENA' } }),
-  ]);
+  const linhas = await prisma.animal.groupBy({
+    by: ['status', 'situacao'],
+    where: filtroAnimal,
+    _sum: { quantidade: true },
+  });
+  const somar = (filtro: (l: { status: string; situacao: string }) => boolean) =>
+    linhas.filter(filtro).reduce((acc, l) => acc + (l._sum.quantidade ?? 0), 0);
 
   return {
-    totalAnimais,
-    animaisAtivos,
-    animaisBloqueados,
-    animaisInativos,
-    animaisVendidos,
-    animaisMortos,
-    animaisTransferidos,
-    animaisEmTratamento,
-    animaisEmQuarentena,
+    totalAnimais: somar(() => true),
+    animaisAtivos: somar((l) => l.status === 'ATIVO'),
+    animaisBloqueados: somar((l) => l.status === 'BLOQUEADO'),
+    animaisInativos: somar((l) => l.status === 'INATIVO'),
+    animaisVendidos: somar((l) => l.situacao === 'VENDIDO'),
+    animaisMortos: somar((l) => l.situacao === 'MORTO'),
+    animaisTransferidos: somar((l) => l.situacao === 'TRANSFERIDO'),
+    animaisEmTratamento: somar((l) => l.situacao === 'EM TRATAMENTO'),
+    animaisEmQuarentena: somar((l) => l.situacao === 'EM QUARENTENA'),
   };
 }
 
@@ -72,32 +100,32 @@ export async function calcularAreaPorEspecie(prisma: PrismaClient) {
 // DISTRIBUIÇÃO POR SITUAÇÃO (status sanitário)
 // ==========================================
 export async function calcularStatusSanitario(prisma: PrismaClient, filtroAnimal: any) {
-  const animaisPorSituacao = await prisma.animal.groupBy({
+  const linhas = await prisma.animal.groupBy({
     by: ['situacao'],
     where: filtroAnimal,
-    _count: { situacao: true },
+    _sum: { quantidade: true },
   });
-  return animaisPorSituacao.map((item) => ({
-    status: item.situacao,
-    quantidade: item._count.situacao,
-  }));
+  return linhas.map((l) => ({ status: l.situacao, quantidade: l._sum.quantidade ?? 0 }));
 }
 
 // ==========================================
 // PESO MÉDIO POR ESPÉCIE
 // ==========================================
 export async function calcularPesoMedioPorEspecie(prisma: PrismaClient, filtroAnimal: any = {}) {
-  const pesoMedioPorEspecie = await prisma.animal.groupBy({
-    by: ['especieId'],
-    where: { ...filtroAnimal, deletado: false, peso: { not: null } },
-    _avg: { peso: true },
-    _count: { peso: true },
+  const animais = await prisma.animal.findMany({
+    where: { ...filtroAnimal, deletado: false, peso: { gt: 0 } },
+    select: { especieId: true, peso: true, quantidade: true },
   });
-  return pesoMedioPorEspecie.map((item) => ({
-    nome: item.especieId,
-    valor: item._avg.peso ? parseFloat(item._avg.peso.toFixed(1)) : 0,
-    quantidade: item._count.peso,
-  }));
+  const porEspecie = new Map<string, AnimalPeso[]>();
+  for (const a of animais) {
+    const grupo = porEspecie.get(a.especieId);
+    if (grupo) grupo.push(a);
+    else porEspecie.set(a.especieId, [a]);
+  }
+  return [...porEspecie].map(([nome, grupo]) => {
+    const { pesoMedio, cabecas } = resumirPesos(grupo);
+    return { nome, valor: pesoMedio ?? 0, quantidade: cabecas };
+  });
 }
 
 // ==========================================
@@ -107,31 +135,29 @@ export async function calcularCategorias(prisma: PrismaClient, especie?: string)
   const where: any = { deletado: false };
   if (especie) where.especieId = especie.toUpperCase();
 
-  const categoriasRaw = await prisma.animal.groupBy({
-    by: ['categoriaId'],
+  const animais = await prisma.animal.findMany({
     where,
-    _count: { categoriaId: true },
-    _avg: { peso: true },
-    _sum: { peso: true },
+    select: {
+      categoriaId: true,
+      peso: true,
+      quantidade: true,
+      categoria: { select: { nome: true } },
+    },
   });
-
-  return Promise.all(
-    categoriasRaw.map(async (c) => {
-      let nome = c.categoriaId || 'SEM CATEGORIA';
-      if (c.categoriaId) {
-        const cat = await prisma.categoria.findUnique({
-          where: { id: c.categoriaId },
-          select: { nome: true },
-        });
-        if (cat?.nome) nome = cat.nome;
-      }
-      return {
-        categoriaId: c.categoriaId,
-        nome,
-        quantidade: c._count.categoriaId,
-        pesoMedio: c._avg.peso ? parseFloat(c._avg.peso.toFixed(1)) : 0,
-        pesoTotal: c._sum.peso ? parseFloat(c._sum.peso.toFixed(1)) : 0,
-      };
-    })
-  );
+  const grupos = new Map<string | null, typeof animais>();
+  for (const a of animais) {
+    const grupo = grupos.get(a.categoriaId);
+    if (grupo) grupo.push(a);
+    else grupos.set(a.categoriaId, [a]);
+  }
+  return [...grupos].map(([categoriaId, grupo]) => {
+    const { pesoMedio, pesoTotal } = resumirPesos(grupo);
+    return {
+      categoriaId,
+      nome: grupo[0].categoria?.nome || categoriaId || 'SEM CATEGORIA',
+      quantidade: grupo.reduce((acc, a) => acc + a.quantidade, 0),
+      pesoMedio: pesoMedio ?? 0,
+      pesoTotal,
+    };
+  });
 }

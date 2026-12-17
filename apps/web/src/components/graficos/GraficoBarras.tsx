@@ -8,21 +8,11 @@ import {
   Bar,
   XAxis,
   YAxis,
-  Tooltip,
   ResponsiveContainer,
-  Cell,
   CartesianGrid,
   LabelList,
 } from 'recharts';
 import { useUnidades } from '../../contexts/UnidadesContext';
-
-// ==========================================
-// PALETA MULTICOLOR (embutida)
-// ==========================================
-const PALETA_GRAFICOS = [
-  '#1b4332', '#2d6a4f', '#2563eb', '#f59e0b', '#8b5cf6',
-  '#ec4899', '#06b6d4', '#ef4444', '#84cc16', '#6366f1',
-];
 
 const COR_DESTAQUE = '#1b4332';
 
@@ -54,7 +44,7 @@ export default function GraficoBarras({
   // ==========================================
   // ESTADO VAZIO
   // ==========================================
-  if (!dados || dados.length === 0) {
+  if (!dados || dados.length === 0 || dados.every((d) => !Number(d[dataKey]))) {
     return (
       <div className="h-64 flex flex-col items-center justify-center text-gray-400">
         <p>Nenhum dado registrado.</p>
@@ -76,23 +66,19 @@ export default function GraficoBarras({
   };
 
   // ==========================================
-  // COR DA BARRA
-  // ==========================================
-  const corDaBarra = (index: number) => {
-    if (index === 0) return corBase;
-    return PALETA_GRAFICOS[(index + 2) % PALETA_GRAFICOS.length];
-  };
-
-  // ==========================================
   // RENDERIZAÇÃO
   // ==========================================
+  // O valor fica sempre escrito ao lado da barra, por isso não há tooltip:
+  // ele só repetiria o número e cobriria os textos.
+  const ordenados = [...dados].sort((a, b) => Number(b[dataKey]) - Number(a[dataKey]));
+
   return (
-    <div className="h-64 w-full">
+    <div className="w-full" style={{ height: Math.max(256, ordenados.length * 36) }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
-          data={dados}
+          data={ordenados}
           layout="vertical"
-          margin={{ top: 5, right: 70, left: 10, bottom: 5 }}
+          margin={{ top: 5, right: 90, left: 10, bottom: 5 }}
           barCategoryGap="25%"
         >
           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
@@ -105,14 +91,7 @@ export default function GraficoBarras({
             tick={{ fill: '#374151', fontSize: 12, fontWeight: 500 }}
             width={110}
           />
-          <Tooltip
-            cursor={{ fill: 'rgba(27, 67, 50, 0.06)' }}
-            formatter={(value) => [formatarValor(value), dataKey]}
-          />
-          <Bar dataKey={dataKey} radius={[0, 8, 8, 0]} barSize={24}>
-            {dados.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={corDaBarra(index)} />
-            ))}
+          <Bar dataKey={dataKey} fill={corBase} radius={[0, 8, 8, 0]} barSize={24}>
             <LabelList
               dataKey={dataKey}
               position="right"

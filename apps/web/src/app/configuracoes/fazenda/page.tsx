@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Save, CheckCircle, AlertCircle } from 'lucide-react';
 import { setNomeFazenda } from '../../../utils/fazenda';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE
@@ -32,7 +33,7 @@ export default function ConfiguracoesFazenda() {
   const carregarFazenda = async () => {
     setCarregando(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/fazenda', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/fazenda`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         setFormData({
@@ -70,7 +71,7 @@ export default function ConfiguracoesFazenda() {
 
     setSalvando(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/fazenda', {
+      const res = await fetch(`${API_URL}/api/fazenda`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),

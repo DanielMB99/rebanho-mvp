@@ -5,6 +5,7 @@
 // ==========================================
 import { useState } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -70,8 +71,8 @@ export default function FormularioUsuario({
       }
 
       const url = editando
-        ? `http://127.0.0.1:3333/api/usuarios/${usuario.id}`
-        : 'http://127.0.0.1:3333/api/usuarios';
+        ? `${API_URL}/api/usuarios/${usuario.id}`
+        : `${API_URL}/api/usuarios`;
 
       const method = editando ? 'PUT' : 'POST';
 

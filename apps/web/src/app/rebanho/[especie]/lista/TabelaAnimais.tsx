@@ -157,6 +157,10 @@ export default function TabelaAnimais({
         return Number(animal.peso) || 0;
       case 'pasto':
         return String(animal.pasto?.nome || rotuloSemPasto);
+      case 'lote':
+        return String(animal.lote?.nome || '');
+      case 'quantidade':
+        return Number(animal.quantidade) || 0;
       case 'situacao':
         return String(animal.situacao || '');
       default:
@@ -213,6 +217,10 @@ export default function TabelaAnimais({
             {animal.pasto?.nome || rotuloSemPasto}
           </span>
         );
+      case 'lote':
+        return <span>{animal.lote?.nome || '-'}</span>;
+      case 'quantidade':
+        return <span>{animal.quantidade}</span>;
       case 'situacao':
         return (
           <span

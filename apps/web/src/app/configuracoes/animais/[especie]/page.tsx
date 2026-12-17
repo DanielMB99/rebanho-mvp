@@ -16,6 +16,7 @@ import {
   extrairCamposVisiveis,
   getEspecieIcon,
 } from './formularioHelpers';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL
@@ -39,19 +40,19 @@ export default function ConfiguracoesEspecie() {
   // ==========================================
   const carregarDados = async () => {
     // Raças
-    const resRacas = await fetch('http://127.0.0.1:3333/api/racas');
+    const resRacas = await fetch(`${API_URL}/api/racas`);
     if (resRacas.ok) {
       setRacas((await resRacas.json()).filter((r: any) => r.especieId === especie));
     }
 
     // Categorias
-    const resCats = await fetch('http://127.0.0.1:3333/api/categorias');
+    const resCats = await fetch(`${API_URL}/api/categorias`);
     if (resCats.ok) {
       setCategorias((await resCats.json()).filter((c: any) => c.especieId === especie));
     }
 
     // Espécie (config do formulário)
-    const resEspecies = await fetch('http://127.0.0.1:3333/api/especies');
+    const resEspecies = await fetch(`${API_URL}/api/especies`);
     if (resEspecies.ok) {
       const todas = await resEspecies.json();
       const obj = todas.find((e: any) => e.id === especie);

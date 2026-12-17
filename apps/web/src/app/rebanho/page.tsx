@@ -4,16 +4,15 @@
 import CardsEstatisticasGerais from '../../components/rebanho/CardsEstatisticasGerais';
 import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
 import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
-import GraficoPizza from '../../components/graficos/GraficoPizza';
-import GraficoDonut from '../../components/graficos/GraficoDonut';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getEspecies() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -39,8 +38,8 @@ async function getEstatisticas(especie?: string) {
 
   try {
     const url = especie
-      ? `http://127.0.0.1:3333/api/dashboard/estatisticas?especie=${especie}`
-      : 'http://127.0.0.1:3333/api/dashboard/estatisticas';
+      ? `${API_URL}/api/dashboard/estatisticas?especie=${especie}`
+      : `${API_URL}/api/dashboard/estatisticas`;
 
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return padrao;
@@ -122,23 +121,9 @@ export default async function VisaoGeralRebanho() {
       </div>
 
       {/* ==========================================
-          GRÁFICOS (6)
+          GRÁFICOS (4)
           ========================================== */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        <BlocoGrafico titulo="Ocupação de Área por Cultura">
-          <GraficoPizza dados={estatisticasGerais.areaPorEspecie || []} />
-        </BlocoGrafico>
-
-        <BlocoGrafico titulo="Distribuição de Área por Espécie">
-          <GraficoDonut
-            dados={areaPorEspecie}
-            dataKey="valor"
-            nameKey="nome"
-            tituloCentro={`${areaPorEspecie.length} espécies`}
-            tipoUnidade="area"
-          />
-        </BlocoGrafico>
 
         <BlocoGrafico titulo="Total de Animais por Espécie">
           <GraficoBarras

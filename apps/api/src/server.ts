@@ -15,6 +15,8 @@ import animaisRoutes from './routes/animais';
 import dashboardRoutes from './routes/dashboard';
 import fazendaRoutes from './routes/fazenda';    // <-- NOVO
 import usuariosRoutes from './routes/usuarios';  // <-- NOVO
+import lixeiraRoutes from './routes/lixeira';
+import agrupamentosRoutes from './routes/agrupamentos';
 
 dotenv.config();
 
@@ -43,6 +45,9 @@ app.use('/api/animais', animaisRoutes(prisma));
 app.use('/api/dashboard', dashboardRoutes(prisma));
 app.use('/api/fazenda', fazendaRoutes(prisma));    // <-- NOVO
 app.use('/api/usuarios', usuariosRoutes(prisma));  // <-- NOVO
+app.use('/api/lixeira', lixeiraRoutes(prisma));
+app.use('/api/lotes', agrupamentosRoutes(prisma, 'lote'));
+app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR

@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse, Package, AlertTriangle } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (LIXEIRA DO MÓDULO REBANHO)
@@ -23,14 +24,14 @@ export default function LixeiraRebanho() {
   const carregarLixeira = async () => {
     setCarregando(true);
     try {
-      const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais');
+      const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`);
       if (resAnimais.ok) setAnimaisDeletados(await resAnimais.json());
 
-      const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos');
+      const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`);
       if (resPastos.ok) setPastosDeletados(await resPastos.json());
 
       // Insumos: backend ainda não existe — mantém vazio por enquanto
-      // const resInsumos = await fetch('http://127.0.0.1:3333/api/lixeira/insumos');
+      // const resInsumos = await fetch(`${API_URL}/api/lixeira/insumos`);
       // if (resInsumos.ok) setInsumosDeletados(await resInsumos.json());
     } catch (error) {
       console.error("Erro ao carregar lixeira do rebanho:", error);
@@ -54,7 +55,7 @@ export default function LixeiraRebanho() {
 
     if (!confirm('Deseja restaurar este item para a lista ativa?')) return;
 
-    const res = await fetch(`http://127.0.0.1:3333/api/lixeira/${tipo}/${id}/restaurar`, {
+    const res = await fetch(`${API_URL}/api/lixeira/${tipo}/${id}/restaurar`, {
       method: 'PUT'
     });
 

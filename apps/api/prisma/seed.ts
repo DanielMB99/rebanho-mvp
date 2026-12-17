@@ -28,11 +28,13 @@ async function main() {
       update: {
         nome: esp.nome,
         formularioConfig: esp.formularioConfig as any,
+        registroPadrao: esp.registroPadrao ?? 'INDIVIDUAL',
       },
       create: {
         id: esp.id,
         nome: esp.nome,
         formularioConfig: esp.formularioConfig as any,
+        registroPadrao: esp.registroPadrao ?? 'INDIVIDUAL',
       },
     });
   }

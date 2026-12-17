@@ -5,6 +5,7 @@
 // ==========================================
 import { useState, useEffect } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -84,8 +85,8 @@ export default function FormularioCadastroPasto({
       };
 
       const url = editando
-        ? `http://127.0.0.1:3333/api/pastos/${pasto.id}`
-        : 'http://127.0.0.1:3333/api/pastos';
+        ? `${API_URL}/api/pastos/${pasto.id}`
+        : `${API_URL}/api/pastos`;
 
       const method = editando ? 'PUT' : 'POST';
 

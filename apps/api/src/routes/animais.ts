@@ -4,6 +4,8 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { calcularStatusAnimal, pastoAceitaAnimal } from './utils';
+import { ErroValidacao, lerData, lerPeso, lerRegistro, lerCompra } from './validacao';
+import { registrarPesagem, sincronizarPeso } from './pesagem';
 
 // ==========================================
 // HELPER: normaliza dadosExtras (custom_*)
@@ -29,6 +31,29 @@ function normalizarDadosExtras(dadosExtras: any): any {
   return temAlgo ? resultado : null;
 }
 
+// ==========================================
+// HELPER: lote e ciclo precisam ser da espécie e estar abertos
+// ==========================================
+async function validarAgrupamentos(
+  prisma: PrismaClient,
+  especieId: string,
+  novo: { loteId?: string | null; cicloId?: string | null },
+  atual?: { loteId: string | null; cicloId: string | null }
+) {
+  if (novo.loteId && novo.loteId !== atual?.loteId) {
+    const lote = await prisma.lote.findUnique({ where: { id: novo.loteId } });
+    if (!lote || lote.deletado || lote.fim || lote.especieId !== especieId) {
+      throw new ErroValidacao('Lote inválido: escolha um lote aberto da mesma espécie.');
+    }
+  }
+  if (novo.cicloId && novo.cicloId !== atual?.cicloId) {
+    const ciclo = await prisma.ciclo.findUnique({ where: { id: novo.cicloId } });
+    if (!ciclo || ciclo.deletado || ciclo.fim || ciclo.especieId !== especieId) {
+      throw new ErroValidacao('Ciclo inválido: escolha um ciclo aberto da mesma espécie.');
+    }
+  }
+}
+
 export default function animaisRoutes(prisma: PrismaClient) {
   const router = Router();
 
@@ -46,7 +71,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
       const animais = await prisma.animal.findMany({
         where,
-        include: { especie: true, raca: true, categoria: true, pasto: true },
+        include: { especie: true, raca: true, categoria: true, pasto: true, lote: true, ciclo: true },
         orderBy: { identificacao: 'asc' },
       });
       res.json(animais);
@@ -60,7 +85,15 @@ export default function animaisRoutes(prisma: PrismaClient) {
     try {
       const animal = await prisma.animal.findUnique({
         where: { id: req.params.id },
-        include: { especie: true, raca: true, categoria: true, pasto: true },
+        include: {
+          especie: true,
+          raca: true,
+          categoria: true,
+          pasto: true,
+          lote: true,
+          ciclo: true,
+          pesagens: { orderBy: { data: 'desc' } },
+        },
       });
       if (!animal || animal.deletado) {
         return res.status(404).json({ error: 'Animal não encontrado.' });
@@ -94,6 +127,8 @@ export default function animaisRoutes(prisma: PrismaClient) {
         pastoId,
         situacao,
         dadosExtras,
+        loteId,
+        cicloId,
       } = req.body;
 
       if (!identificacao) return res.status(400).json({ error: 'Brinco obrigatório.' });
@@ -121,16 +156,31 @@ export default function animaisRoutes(prisma: PrismaClient) {
         }
       }
 
+      await validarAgrupamentos(prisma, especieId, { loteId, cicloId });
+      const registro = lerRegistro(req.body);
+      const compra = lerCompra(req.body);
+      const pesoInicial = peso ? lerPeso(peso) : null;
+      const dataPesagem = dataUltimaPesagem
+        ? lerData(dataUltimaPesagem, 'Data da pesagem')
+        : lerData(new Date().toISOString(), 'Data da pesagem');
+
       const novoAnimal = await prisma.animal.create({
         data: {
+          ...registro,
+          ...compra,
+          loteId: loteId || null,
+          cicloId: cicloId || null,
           identificacao: brincoFormatado,
           nome: nome ? nome.toUpperCase() : null,
           especieId,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
           sexo: sexo ? sexo.toUpperCase() : null,
-          peso: peso ? parseFloat(peso) : null,
-          dataUltimaPesagem: dataUltimaPesagem ? new Date(dataUltimaPesagem) : null,
+          peso: pesoInicial,
+          dataUltimaPesagem: pesoInicial ? dataPesagem : null,
+          pesagens: pesoInicial
+            ? { create: { data: dataPesagem, peso: pesoInicial } }
+            : undefined,
           dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
           origem: origem ? origem.toUpperCase() : null,
           origemVendedor: origemVendedor ? origemVendedor.toUpperCase() : null,
@@ -145,6 +195,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
       });
       res.status(201).json(novoAnimal);
     } catch (error) {
+      if (error instanceof ErroValidacao) return res.status(400).json({ error: error.message });
       console.error('Erro ao cadastrar animal:', error);
       res.status(500).json({ error: 'Erro ao cadastrar animal.' });
     }
@@ -162,8 +213,6 @@ export default function animaisRoutes(prisma: PrismaClient) {
         racaId,
         categoriaId,
         sexo,
-        peso,
-        dataUltimaPesagem,
         dataNascimento,
         origem,
         origemVendedor,
@@ -174,6 +223,8 @@ export default function animaisRoutes(prisma: PrismaClient) {
         situacao,
         especieId,
         dadosExtras,
+        loteId,
+        cicloId,
       } = req.body;
 
       if (!identificacao) return res.status(400).json({ error: 'Brinco obrigatório.' });
@@ -196,16 +247,24 @@ export default function animaisRoutes(prisma: PrismaClient) {
         }
       }
 
+      await validarAgrupamentos(prisma, atual.especieId, { loteId, cicloId }, atual);
+
+      // O peso não é alterado aqui: ele vem do histórico de pesagens.
+      // Campos ausentes no corpo mantêm o valor atual.
       const animalAtualizado = await prisma.animal.update({
         where: { id },
         data: {
+          ...(req.body.registro !== undefined ? lerRegistro(req.body) : {}),
+          ...(req.body.valorCompra !== undefined || req.body.dataCompra !== undefined
+            ? lerCompra(req.body)
+            : {}),
+          loteId: loteId === undefined ? undefined : loteId || null,
+          cicloId: cicloId === undefined ? undefined : cicloId || null,
           identificacao: brincoFormatado,
           nome: nome ? nome.toUpperCase() : null,
           racaId: racaId || null,
           categoriaId: categoriaId || null,
           sexo: sexo ? sexo.toUpperCase() : null,
-          peso: peso ? parseFloat(peso) : null,
-          dataUltimaPesagem: dataUltimaPesagem ? new Date(dataUltimaPesagem) : null,
           dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
           origem: origem ? origem.toUpperCase() : null,
           origemVendedor: origemVendedor ? origemVendedor.toUpperCase() : null,
@@ -221,8 +280,49 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
       res.json(animalAtualizado);
     } catch (error) {
+      if (error instanceof ErroValidacao) return res.status(400).json({ error: error.message });
       console.error('Erro ao editar animal:', error);
       res.status(500).json({ error: 'Erro ao editar animal.' });
+    }
+  });
+
+  // ==========================================
+  // PESAGENS
+  // Uma por dia: repetir a data corrige a pesagem daquele dia.
+  // ==========================================
+  router.post('/:id/pesagens', async (req, res) => {
+    try {
+      const animal = await prisma.animal.findUnique({ where: { id: req.params.id } });
+      if (!animal || animal.deletado) {
+        return res.status(404).json({ error: 'Animal não encontrado.' });
+      }
+      const pesagem = await registrarPesagem(prisma, {
+        animalId: animal.id,
+        data: lerData(req.body.data, 'Data da pesagem'),
+        peso: lerPeso(req.body.peso),
+        observacao: req.body.observacao ? String(req.body.observacao).trim() : null,
+      });
+      res.status(201).json(pesagem);
+    } catch (error) {
+      if (error instanceof ErroValidacao) return res.status(400).json({ error: error.message });
+      console.error('Erro ao registrar pesagem:', error);
+      res.status(500).json({ error: 'Erro ao registrar pesagem.' });
+    }
+  });
+
+  router.delete('/:id/pesagens/:pesagemId', async (req, res) => {
+    try {
+      const { id, pesagemId } = req.params;
+      const removidas = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.pesagem.deleteMany({ where: { id: pesagemId, animalId: id } });
+        if (count > 0) await sincronizarPeso(tx, id);
+        return count;
+      });
+      if (removidas === 0) return res.status(404).json({ error: 'Pesagem não encontrada.' });
+      res.status(204).send();
+    } catch (error) {
+      console.error('Erro ao excluir pesagem:', error);
+      res.status(500).json({ error: 'Erro ao excluir pesagem.' });
     }
   });
 
@@ -288,33 +388,6 @@ export default function animaisRoutes(prisma: PrismaClient) {
     } catch (error) {
       console.error('Erro ao mover animais:', error);
       res.status(500).json({ error: 'Erro ao mover animais.' });
-    }
-  });
-
-  // ==========================================
-  // ROTAS DA LIXEIRA
-  // ==========================================
-  router.get('/lixeira/animais', async (req, res) => {
-    try {
-      const animais = await prisma.animal.findMany({
-        where: { deletado: true },
-        include: { especie: true },
-      });
-      res.json(animais);
-    } catch {
-      res.json([]);
-    }
-  });
-
-  router.put('/lixeira/animais/:id/restaurar', async (req, res) => {
-    try {
-      await prisma.animal.update({
-        where: { id: req.params.id },
-        data: { deletado: false, deletadoEm: null },
-      });
-      res.json({ message: 'Animal restaurado.' });
-    } catch {
-      res.status(500).json({ error: 'Erro ao restaurar.' });
     }
   });
 

@@ -36,7 +36,7 @@ export const formularioBovino = {
       campos: [
         { id: 'peso', label: 'Peso (kg)', tipo: 'numero', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
         { id: 'dataUltimaPesagem', label: 'Data da Pesagem', tipo: 'data', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
-        { id: 'pastoId', label: 'Pasto / Lote', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+        { id: 'pastoId', label: 'Pasto', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
       ],
     },
     {

@@ -93,6 +93,7 @@ export default function especiesRoutes(prisma: PrismaClient) {
             icone: atual.icone,
             ordem: atual.ordem,
             formularioConfig: atual.formularioConfig ?? undefined,
+            registroPadrao: atual.registroPadrao,
           },
         });
 
@@ -110,6 +111,15 @@ export default function especiesRoutes(prisma: PrismaClient) {
 
         // 4) Migra categorias
         await tx.categoria.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
+
+        await tx.lote.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
+        await tx.ciclo.updateMany({
           where: { especieId: idAtual },
           data: { especieId: idNovo },
         });
@@ -205,12 +215,18 @@ export default function especiesRoutes(prisma: PrismaClient) {
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const { icone, formularioConfig, ordem } = req.body;
+      const { icone, formularioConfig, ordem, registroPadrao } = req.body;
 
       const data: any = {};
       if (icone !== undefined) data.icone = icone;
       if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
       if (ordem !== undefined) data.ordem = Number(ordem) || 0;
+      if (registroPadrao !== undefined) {
+        if (!['INDIVIDUAL', 'GRUPO'].includes(registroPadrao)) {
+          return res.status(400).json({ error: 'Registro padrão deve ser INDIVIDUAL ou GRUPO.' });
+        }
+        data.registroPadrao = registroPadrao;
+      }
 
       if (Object.keys(data).length === 0) {
         return res.status(400).json({ error: 'Nada para atualizar.' });

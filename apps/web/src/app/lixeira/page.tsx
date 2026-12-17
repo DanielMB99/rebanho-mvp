@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, PawPrint, Sprout, Tractor, Wallet, Users, ChevronRight, AlertTriangle } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (CENTRAL DE LIXEIRAS)
@@ -23,13 +24,13 @@ export default function LixeiraCentral() {
     try {
       let total = 0;
 
-      const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais');
+      const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`);
       if (resAnimais.ok) {
         const arr = await resAnimais.json();
         total += arr.length;
       }
 
-      const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos');
+      const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`);
       if (resPastos.ok) {
         const arr = await resPastos.json();
         total += arr.length;

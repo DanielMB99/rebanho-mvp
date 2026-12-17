@@ -19,13 +19,14 @@ import {
   Package,
 } from 'lucide-react';
 import Saudacao from './saudacao';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getDashboardGeral() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/dashboard/geral', { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/dashboard/geral`, { cache: 'no-store' });
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -35,7 +36,7 @@ async function getDashboardGeral() {
 
 async function getUsuarios() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/usuarios', { cache: 'no-store' });
+    const res = await fetch(`${API_URL}/api/usuarios`, { cache: 'no-store' });
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -46,10 +47,10 @@ async function getUsuarios() {
 async function getLixeira() {
   try {
     let total = 0;
-    const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais', { cache: 'no-store' });
+    const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`, { cache: 'no-store' });
     if (resAnimais.ok) total += (await resAnimais.json()).length;
 
-    const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos', { cache: 'no-store' });
+    const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`, { cache: 'no-store' });
     if (resPastos.ok) total += (await resPastos.json()).length;
 
     return total;

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { ArrowLeft, Plus, X, Pencil, Trash2, MoreVertical } from 'lucide-react';
 import TabelaUsuarios from './TabelaUsuarios';
 import FormularioUsuario from './FormularioUsuario';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE
@@ -31,7 +32,7 @@ export default function ConfiguracoesUsuarios() {
   // ==========================================
   const carregarUsuarios = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/usuarios', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/usuarios`, { cache: 'no-store' });
       if (res.ok) setUsuarios(await res.json());
     } catch {
       setUsuarios([]);
@@ -65,7 +66,7 @@ export default function ConfiguracoesUsuarios() {
     if (!confirm(`Excluir ${selecionados.length} usuário(s)?`)) return;
 
     for (const id of selecionados) {
-      await fetch(`http://127.0.0.1:3333/api/usuarios/${id}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/usuarios/${id}`, { method: 'DELETE' });
     }
 
     setSelecionados([]);
@@ -106,7 +107,7 @@ export default function ConfiguracoesUsuarios() {
     setUsuarioSelecionado(null);
     if (!confirm(`Excluir o usuário ${u.nome}?`)) return;
 
-    await fetch(`http://127.0.0.1:3333/api/usuarios/${u.id}`, { method: 'DELETE' });
+    await fetch(`${API_URL}/api/usuarios/${u.id}`, { method: 'DELETE' });
     carregarUsuarios();
   };
 

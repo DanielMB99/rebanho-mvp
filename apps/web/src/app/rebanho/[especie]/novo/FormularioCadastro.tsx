@@ -16,6 +16,7 @@ export default function FormularioCadastro({
   categorias,
   pastos,
   formularioConfig,
+  registroPadrao,
 }: {
   especieNome: string;
   especieId: string;
@@ -23,6 +24,7 @@ export default function FormularioCadastro({
   categorias: any[];
   pastos: any[];
   formularioConfig?: any | null;
+  registroPadrao?: string;
 }) {
   const router = useRouter();
 
@@ -35,6 +37,7 @@ export default function FormularioCadastro({
       categorias={categorias}
       pastos={pastos}
       formularioConfig={formularioConfig}
+      registroPadrao={registroPadrao}
       onSucesso={() => {
         router.push(`/rebanho/${especieNome.toLowerCase()}/lista`);
         router.refresh();

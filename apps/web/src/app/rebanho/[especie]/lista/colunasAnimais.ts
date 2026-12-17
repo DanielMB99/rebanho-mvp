@@ -12,6 +12,8 @@ export type ColunaId =
   | 'idade'
   | 'peso'
   | 'pasto'
+  | 'lote'
+  | 'quantidade'
   | 'situacao';
 
 export type Coluna = { id: ColunaId; label: string };
@@ -26,6 +28,8 @@ export const COLUNAS_PADRAO: Coluna[] = [
   { id: 'idade', label: 'Idade' },
   { id: 'peso', label: 'Peso' },
   { id: 'pasto', label: 'Pasto' },
+  { id: 'lote', label: 'Lote' },
+  { id: 'quantidade', label: 'Qtd.' },
   { id: 'situacao', label: 'Situação' },
 ];
 
