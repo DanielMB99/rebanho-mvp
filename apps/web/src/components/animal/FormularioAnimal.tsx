@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { AlertCircle, Save } from 'lucide-react';
 import CampoDinamico, { CampoConfig } from './CampoDinamico';
 import CamposEspeciais from './CamposEspeciais';
+import SecaoManejo from './SecaoManejo';
 import { camposFixosFallback } from './camposFixos';
 import {
   ROTULOS_SEM_PASTO_PADRAO,
@@ -27,12 +28,16 @@ type FormularioAnimalProps = {
   pastos: any[];
   formularioConfig?: any | null;
   animalInicial?: any | null;
+  registroPadrao?: string;
   onSucesso: () => void;
   onCancelar?: () => void;
 };
 
 // Campos que têm render especial (selects customizados)
 const CAMPOS_ESPECIAIS = new Set(['racaId', 'categoriaId', 'pastoId']);
+
+// Na edição o peso vem do histórico de pesagens, na tela do animal
+const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
 
 // ==========================================
 // COMPONENTE
@@ -46,6 +51,7 @@ export default function FormularioAnimal({
   pastos,
   formularioConfig,
   animalInicial,
+  registroPadrao,
   onSucesso,
   onCancelar,
 }: FormularioAnimalProps) {
@@ -79,10 +85,17 @@ export default function FormularioAnimal({
   }, [formularioConfig, especieNome]);
 
   const [valores, setValores] = useState<Record<string, any>>(() =>
-    valoresIniciais(animalInicial, config)
+    valoresIniciais(animalInicial, config, registroPadrao)
   );
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+
+  const campoAparece = (c: any) =>
+    c.visivel !== false && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
+
+  const configTemOrigem = secoesOrdenadas.some((s: any) =>
+    (s.campos || []).some((c: any) => c.id === 'origem' && campoAparece(c))
+  );
 
   const situacaoAtual = valores['situacao'] || 'SAUDÁVEL';
   const pastosCompativeis = useMemo(
@@ -137,8 +150,16 @@ export default function FormularioAnimal({
         racaId: valores['racaId'] || null,
         categoriaId: valores['categoriaId'] || null,
         situacao: valores['situacao'] || 'SAUDÁVEL',
-        peso: valores['peso'] !== '' ? valores['peso'] : null,
-        dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
+        ...(modo === 'cadastro' && {
+          peso: valores['peso'] !== '' ? valores['peso'] : null,
+          dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
+        }),
+        registro: valores['registro'],
+        quantidade: valores['quantidade'],
+        loteId: valores['loteId'] || null,
+        cicloId: valores['cicloId'] || null,
+        dataCompra: valores['dataCompra'] || null,
+        valorCompra: valores['valorCompra'] || null,
         pastoId: valores['pastoId'] || null,
         origem: valores['origem'] || null,
         origemVendedor: valores['origemVendedor'] || null,
@@ -193,7 +214,7 @@ export default function FormularioAnimal({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {secoesOrdenadas.map((secao: any) => {
-          const camposVisiveis = (secao.campos || []).filter((c: any) => c.visivel !== false);
+          const camposVisiveis = (secao.campos || []).filter(campoAparece);
           if (camposVisiveis.length === 0) return null;
 
           return (
@@ -234,6 +255,14 @@ export default function FormularioAnimal({
             </div>
           );
         })}
+
+        <SecaoManejo
+          especieId={especieId}
+          valores={valores}
+          setValor={setValor}
+          mostrarOrigem={!configTemOrigem}
+          animalInicial={animalInicial}
+        />
 
         <div className="flex gap-4 pt-6 border-t mt-6">
           <button

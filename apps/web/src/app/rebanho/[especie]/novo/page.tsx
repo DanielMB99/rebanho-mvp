@@ -40,9 +40,10 @@ async function getDadosAuxiliares(especieFormatada: string) {
       categorias,
       pastos,
       formularioConfig: especieAtual?.formularioConfig || null,
+      registroPadrao: especieAtual?.registroPadrao,
     };
   } catch {
-    return { racas: [], categorias: [], pastos: [], formularioConfig: null };
+    return { racas: [], categorias: [], pastos: [], formularioConfig: null, registroPadrao: undefined };
   }
 }
 
@@ -57,7 +58,7 @@ export default async function NovoAnimal({
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
 
-  const { racas, categorias, pastos, formularioConfig } =
+  const { racas, categorias, pastos, formularioConfig, registroPadrao } =
     await getDadosAuxiliares(especieFormatada);
 
   return (
@@ -68,6 +69,7 @@ export default async function NovoAnimal({
       categorias={categorias}
       pastos={pastos}
       formularioConfig={formularioConfig}
+      registroPadrao={registroPadrao}
     />
   );
 }

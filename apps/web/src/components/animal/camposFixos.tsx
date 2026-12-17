@@ -168,7 +168,7 @@ export const camposFixosFallback = {
         },
         {
           id: 'pastoId',
-          label: 'Pasto / Lote',
+          label: 'Pasto',
           tipo: 'selecao',
           fixo: true,
           visivel: true,

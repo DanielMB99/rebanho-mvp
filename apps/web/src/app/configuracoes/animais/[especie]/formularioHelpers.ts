@@ -14,7 +14,7 @@ export const CAMPOS_FORMULARIO = [
   { id: 'situacao', label: 'Situação' },
   { id: 'peso', label: 'Peso' },
   { id: 'dataUltimaPesagem', label: 'Data da Última Pesagem' },
-  { id: 'pastoId', label: 'Pasto / Lote' },
+  { id: 'pastoId', label: 'Pasto' },
   { id: 'origem', label: 'Origem' },
   { id: 'origemVendedor', label: 'Vendedor' },
   { id: 'paiBrinco', label: 'Brinco do Pai' },

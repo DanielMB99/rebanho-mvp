@@ -3,6 +3,7 @@
 // ==========================================
 // IMPORTAÇÕES
 // ==========================================
+import { useEffect, useState } from 'react';
 import { LayoutGrid } from 'lucide-react';
 import {
   CAMPOS_FORMULARIO,
@@ -38,6 +39,17 @@ export default function AbaFormulario({
   onSalvarConfig,
   onMensagem,
 }: AbaFormularioProps) {
+  const [registroPadrao, setRegistroPadrao] = useState('');
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/especies`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((todas) =>
+        setRegistroPadrao(todas.find((e: any) => e.id === especie)?.registroPadrao || 'INDIVIDUAL')
+      )
+      .catch(() => setRegistroPadrao('')); // vazio: não é enviado ao salvar
+  }, [especie]);
+
   const salvarFormulario = async () => {
     try {
       // Busca o config atual da espécie (para mesclar)
@@ -56,7 +68,10 @@ export default function AbaFormulario({
       const res = await fetch(`${API_URL}/api/especies/${especie}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ formularioConfig: configFinal }),
+        body: JSON.stringify({
+          formularioConfig: configFinal,
+          ...(registroPadrao && { registroPadrao }),
+        }),
       });
 
       if (!res.ok) throw new Error('Erro ao salvar configuração.');
@@ -94,6 +109,24 @@ export default function AbaFormulario({
           Exibido na lista, nos detalhes e na movimentação quando o animal não está vinculado a
           nenhum pasto/lote.
         </p>
+      </div>
+
+      {/* TIPO DE REGISTRO */}
+      <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+        <label htmlFor="registroPadrao" className="block text-xs font-semibold text-gray-600 uppercase mb-1">
+          Novo cadastro começa como
+        </label>
+        <select
+          id="registroPadrao"
+          className="w-full border border-gray-300 rounded-md p-2 text-sm text-gray-900 bg-white"
+          value={registroPadrao}
+          onChange={(e) => setRegistroPadrao(e.target.value)}
+        >
+          {!registroPadrao && <option value="">Carregando...</option>}
+          <option value="INDIVIDUAL">Animal identificado (chip, brinco ou anilha)</option>
+          <option value="GRUPO">Grupo com quantidade (galpão, tanque, colmeias)</option>
+        </select>
+        <p className="text-[11px] text-gray-400 mt-1">Pode ser trocado em cada cadastro.</p>
       </div>
 
       {/* CAMPOS */}

@@ -21,19 +21,9 @@ import {
 import AreaFormatada from '../../../../components/AreaFormatada';
 import PesoFormatado from '../../../../components/PesoFormatado';
 import ModalEdicaoAnimal from './ModalEdicaoAnimal';
+import PainelPesagens from './PainelPesagens';
 import { API_URL } from '@/utils/api';
-
-// ==========================================
-// HELPERS
-// ==========================================
-function formatarData(valor: string | null | undefined): string {
-  if (!valor) return '-';
-  try {
-    return new Date(valor).toLocaleDateString('pt-BR');
-  } catch {
-    return '-';
-  }
-}
+import { formatarData } from '@/utils/datas';
 
 // ==========================================
 // COMPONENTE
@@ -238,6 +228,30 @@ export default function DetalhesAnimal({
             </p>
           </div>
 
+          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Registro</p>
+            <p className="text-sm font-bold text-gray-900">
+              {animal.registro === 'GRUPO' ? `Grupo de ${animal.quantidade}` : 'Animal identificado'}
+            </p>
+          </div>
+
+          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Lote / Ciclo</p>
+            <p className="text-sm font-bold text-gray-900">
+              {animal.lote?.nome || 'Sem lote'} · {animal.ciclo?.nome || 'Sem ciclo'}
+            </p>
+          </div>
+
+          {animal.valorCompra !== null && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <p className="text-xs text-gray-500 font-medium uppercase mb-1">Compra</p>
+              <p className="text-sm font-bold text-gray-900">
+                {Number(animal.valorCompra).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                {' em '}{formatarData(animal.dataCompra)}
+              </p>
+            </div>
+          )}
+
           {/* CAMPOS PERSONALIZADOS (dadosExtras) */}
           {camposCustomizados.length > 0 && (
             <>
@@ -287,6 +301,8 @@ export default function DetalhesAnimal({
         </div>
 
       </div>
+
+      <PainelPesagens animal={animal} />
 
       {modalEdicaoAberta && (
         <ModalEdicaoAnimal
