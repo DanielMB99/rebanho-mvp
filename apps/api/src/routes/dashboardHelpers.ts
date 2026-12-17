@@ -18,8 +18,8 @@ export function resumirPesos(animais: AnimalPeso[]) {
     total += a.peso * a.quantidade;
     cabecas += a.quantidade;
   }
-  // O primeiro toFixed descarta o resíduo da soma (1.8499999 -> 1.85)
-  const arredondar = (v: number) => parseFloat(Number(v.toFixed(6)).toFixed(1));
+  // Uma casa, meio para cima; o toFixed descarta o resíduo binário (18.499999 -> 18.5)
+  const arredondar = (v: number) => Math.round(Number((v * 10).toFixed(6))) / 10;
   return {
     cabecas,
     pesoTotal: arredondar(total),
