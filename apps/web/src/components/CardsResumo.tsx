@@ -85,13 +85,14 @@ export default function CardsResumo({ dados }: CardsResumoProps) {
   // ------------------------------------------
   const VISIVEIS = 8;
   const PASSO = 4;
-  const total = CARDS.length;
+  const cards = CARDS.filter((c) => !c.soGestor || ctx.equipe);
+  const total = cards.length;
 
   const avancar = () => setInicio((prev) => (prev + PASSO) % total);
   const voltar = () => setInicio((prev) => (prev - PASSO + total) % total);
 
   const visiveis = Array.from({ length: Math.min(VISIVEIS, total) }, (_, i) => {
-    return CARDS[(inicio + i) % total];
+    return cards[(inicio + i) % total];
   });
 
   // Renderiza o valor do card, trocando os cards de área/peso por componentes

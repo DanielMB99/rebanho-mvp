@@ -3,12 +3,16 @@
 // ==========================================
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { ehGestor } from '../auth/sessao';
 import {
   contarStatusESituacao,
   calcularAreaPorEspecie,
   calcularStatusSanitario,
   calcularPesoMedioPorEspecie,
   calcularCategorias,
+  calcularPesos,
+  calcularTaxaLotacao,
+  cabecasPorPasto,
 } from './dashboardHelpers';
 
 export default function dashboardRoutes(prisma: PrismaClient) {
@@ -22,39 +26,29 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       const { especie } = req.query;
 
       const filtroAnimal: any = { deletado: false };
-      const filtroPasto: any = { status: 'ATIVO', deletado: false };
-
-      if (especie) {
-        filtroAnimal.especieId = String(especie).toUpperCase();
-        filtroPasto.especies = { some: { id: String(especie).toUpperCase() } };
-      }
+      const especieId = especie ? String(especie).toUpperCase() : null;
+      if (especieId) filtroAnimal.especieId = especieId;
 
       const contadores = await contarStatusESituacao(prisma, filtroAnimal);
 
-      const pastosAtivos = await prisma.pasto.findMany({
-        where: filtroPasto,
-        select: { hectares: true, especies: { select: { id: true } } },
-      });
-      // Área proporcional: pasto multicultura divide a área entre as espécies
-      const areaOcupada = pastosAtivos.reduce((acc, p) => {
-        const n = (p.especies || []).length || 1;
-        return acc + p.hectares / n;
-      }, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
-
+      // Com espécie, só a parte dela nos pastos divididos; sem espécie, a área real
       const areaPorEspecie = await calcularAreaPorEspecie(prisma);
+      const pastosAtivos = await prisma.pasto.findMany({
+        where: { status: 'ATIVO', deletado: false },
+        select: { hectares: true },
+      });
+      const areaOcupada = especieId
+        ? (areaPorEspecie.find((e) => e.id === especieId)?.area ?? 0)
+        : pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
+
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
       const pesoMedioPorEspecie = await calcularPesoMedioPorEspecie(prisma, {
         especieId: filtroAnimal.especieId,
       });
 
       // Peso médio geral (do filtro) — ignora nulos/zeros
-      const pesoAgg = await prisma.animal.aggregate({
-        where: { ...filtroAnimal, peso: { gt: 0 } },
-        _avg: { peso: true },
-      });
-      const pesoMedio = pesoAgg._avg.peso ? parseFloat(pesoAgg._avg.peso.toFixed(1)) : null;
+      const { pesoMedio } = await calcularPesos(prisma, filtroAnimal);
 
       res.json({
         ...contadores,
@@ -81,33 +75,15 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       const filtroAnimal = { especieId: especie, deletado: false };
       const contadores = await contarStatusESituacao(prisma, filtroAnimal);
 
-      const pastos = await prisma.pasto.findMany({
-        where: {
-          status: 'ATIVO',
-          deletado: false,
-          especies: { some: { id: especie } },
-        },
-        select: { hectares: true, especies: { select: { id: true } } },
-      });
-      // Área proporcional: pasto multicultura divide a área entre as espécies
-      const areaOcupada = pastos.reduce((acc, p) => {
-        const n = (p.especies || []).length || 1;
-        return acc + p.hectares / n;
-      }, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
+      const areas = await calcularAreaPorEspecie(prisma);
+      const areaOcupada = areas.find((e) => e.id === especie)?.area ?? 0;
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroAnimal, areaOcupada);
 
       const categorias = await calcularCategorias(prisma, especie);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
 
       // Peso médio e total da espécie — ignora nulos/zeros
-      const pesoAgg = await prisma.animal.aggregate({
-        where: { ...filtroAnimal, peso: { gt: 0 } },
-        _avg: { peso: true },
-        _sum: { peso: true },
-      });
-      const pesoMedio = pesoAgg._avg.peso ? parseFloat(pesoAgg._avg.peso.toFixed(1)) : null;
-      const pesoTotal = pesoAgg._sum.peso ? parseFloat(pesoAgg._sum.peso.toFixed(1)) : 0;
+      const { pesoMedio, pesoTotal } = await calcularPesos(prisma, filtroAnimal);
 
       res.json({
         ...contadores,
@@ -136,10 +112,8 @@ export default function dashboardRoutes(prisma: PrismaClient) {
         where: { status: 'ATIVO', deletado: false },
         select: { hectares: true },
       });
-      // No dashboard geral, a área é a soma real dos pastos (sem divisão)
       const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
-      const taxaLotacao =
-        areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
+      const taxaLotacao = await calcularTaxaLotacao(prisma, filtroGeral, areaOcupada);
 
       const areaPorEspecie = await calcularAreaPorEspecie(prisma);
       const statusSanitario = await calcularStatusSanitario(prisma, filtroGeral);
@@ -149,13 +123,12 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       // Top 5 pastos mais ocupados
       const pastosComContagem = await prisma.pasto.findMany({
         where: { deletado: false, status: 'ATIVO' },
-        include: {
-          _count: { select: { animais: { where: { deletado: false } } } },
-        },
+        select: { id: true, nome: true },
       });
+      const cabecas = await cabecasPorPasto(prisma);
 
       const topPastos = pastosComContagem
-        .map((p) => ({ nome: p.nome, valor: p._count.animais }))
+        .map((p) => ({ nome: p.nome, valor: cabecas.get(p.id) ?? 0 }))
         .sort((a, b) => b.valor - a.valor)
         .slice(0, 5);
 
@@ -188,8 +161,39 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       });
       const especiesAtivas = areaPorEspecie.filter((e) => e.area > 0).length;
 
+      // Despesas e equipe do mês corrente; a equipe só aparece para gestores
+      const mes = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+      const inicio = new Date(`${mes}-01T00:00:00.000Z`);
+      const fim = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 1));
+      const { _sum } = await prisma.despesa.aggregate({
+        where: { deletado: false, data: { gte: inicio, lt: fim } },
+        _sum: { valor: true },
+      });
+      let equipe = null;
+      if (ehGestor(res)) {
+        const porStatus = await prisma.funcionario.groupBy({
+          by: ['status'],
+          where: { deletado: false },
+          _count: { status: true },
+        });
+        const contar = (status?: string) =>
+          porStatus.reduce((acc, s) => acc + (!status || s.status === status ? s._count.status : 0), 0);
+        const folha = await prisma.pagamentoFuncionario.aggregate({
+          where: { deletado: false, competencia: inicio },
+          _sum: { total: true },
+        });
+        equipe = {
+          total: contar(),
+          ativos: contar('ATIVO'),
+          ferias: contar('FERIAS'),
+          folha: folha._sum.total ?? 0,
+        };
+      }
+
       res.json({
         ...contadores,
+        despesasMes: _sum.valor ?? 0,
+        equipe,
         areaOcupada,
         taxaLotacao,
         areaPorEspecie,

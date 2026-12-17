@@ -21,7 +21,7 @@ const ROTULOS: Record<string, string> = {
   BUBALINOS: 'SEM PASTO',
   AVES: 'SEM GALPÃO',
   PEIXES: 'SEM TANQUE',
-  ABELHAS: 'SEM COLMEIA',
+  ABELHAS: 'SEM APIÁRIO',
 };
 
 async function main() {

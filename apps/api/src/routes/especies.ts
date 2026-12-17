@@ -93,6 +93,7 @@ export default function especiesRoutes(prisma: PrismaClient) {
             icone: atual.icone,
             ordem: atual.ordem,
             formularioConfig: atual.formularioConfig ?? undefined,
+            registroPadrao: atual.registroPadrao,
           },
         });
 
@@ -110,6 +111,19 @@ export default function especiesRoutes(prisma: PrismaClient) {
 
         // 4) Migra categorias
         await tx.categoria.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
+
+        await tx.lote.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
+        await tx.ciclo.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
+        await tx.cadeia.updateMany({
           where: { especieId: idAtual },
           data: { especieId: idNovo },
         });
@@ -205,14 +219,45 @@ export default function especiesRoutes(prisma: PrismaClient) {
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const { icone, formularioConfig, ordem, unidadePeso, unidadeArea } = req.body;
+      const { icone, formularioConfig, ordem, registroPadrao, unidadePeso, unidadeArea } = req.body;
 
       const data: any = {};
-        if (icone !== undefined) data.icone = icone;
-        if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
-        if (ordem !== undefined) data.ordem = Number(ordem) || 0;
-        if (unidadePeso !== undefined) data.unidadePeso = String(unidadePeso).toUpperCase();
-        if (unidadeArea !== undefined) data.unidadeArea = String(unidadeArea).toUpperCase();
+      if (icone !== undefined) data.icone = icone;
+      if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
+      if (ordem !== undefined) data.ordem = Number(ordem) || 0;
+      // Vazio volta a seguir a unidade geral
+      if (unidadePeso !== undefined) {
+        if (unidadePeso && !['KG', 'ARROBA'].includes(unidadePeso)) {
+          return res.status(400).json({ error: 'Unidade de peso deve ser KG ou ARROBA.' });
+        }
+        data.unidadePeso = unidadePeso || null;
+      }
+      if (unidadeArea !== undefined) {
+        if (unidadeArea && !['HECTARE', 'KM2', 'M2'].includes(unidadeArea)) {
+          return res.status(400).json({ error: 'Unidade de área deve ser HECTARE, KM2 ou M2.' });
+        }
+        data.unidadeArea = unidadeArea || null;
+      }
+      if (registroPadrao !== undefined) {
+        if (!['INDIVIDUAL', 'GRUPO', 'COLMEIA'].includes(registroPadrao)) {
+          return res.status(400).json({ error: 'Registro padrão deve ser INDIVIDUAL, GRUPO ou COLMEIA.' });
+        }
+        // Colmeia tem regras próprias (rainha, revisões): não se mistura com animais
+        const incompativeis = await prisma.animal.count({
+          where: {
+            especieId: id,
+            deletado: false,
+            registro: registroPadrao === 'COLMEIA' ? { not: 'COLMEIA' } : 'COLMEIA',
+          },
+        });
+        const atual = await prisma.especie.findUnique({ where: { id } });
+        if (incompativeis > 0 && atual?.registroPadrao !== registroPadrao) {
+          return res.status(400).json({
+            error: `Há ${incompativeis} registro(s) de outro tipo nesta espécie. Exclua-os antes de trocar.`,
+          });
+        }
+        data.registroPadrao = registroPadrao;
+      }
 
       if (Object.keys(data).length === 0) {
         return res.status(400).json({ error: 'Nada para atualizar.' });

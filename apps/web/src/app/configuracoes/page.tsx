@@ -14,6 +14,7 @@ import {
   Ruler,
   Warehouse,
   Fence,
+  Link2,
 } from 'lucide-react';
 
 // ==========================================
@@ -28,6 +29,14 @@ export default function ConfiguracoesGerais() {
       link: '/configuracoes/animais',
       cor: 'text-green-600',
       bg: 'bg-green-50',
+    },
+    {
+      nome: 'Cadeias de Insumos',
+      descricao: 'Defina o que entra no custo de cada produto.',
+      icone: <Link2 size={40} />,
+      link: '/configuracoes/cadeias',
+      cor: 'text-lime-700',
+      bg: 'bg-lime-50',
     },
     {
       nome: 'Plantação & Safras',
@@ -89,10 +98,10 @@ export default function ConfiguracoesGerais() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      {/* CABEÇALHO — texto branco por causa do fundo escuro */}
+      {/* CABEÇALHO */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Configurações do Sistema</h1>
-        <p className="text-sm text-gray-300">
+        <h1 className="text-2xl font-bold text-gray-800">Configurações do Sistema</h1>
+        <p className="text-sm text-gray-500">
           Selecione um módulo para gerenciar suas configurações.
         </p>
       </div>

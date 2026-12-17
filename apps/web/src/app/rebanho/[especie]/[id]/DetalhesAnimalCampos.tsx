@@ -16,7 +16,8 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
-import { temaCardAnimal, formatarData } from './helpersAnimal';
+import { formatarData } from '@/utils/datas';
+import { temaCardAnimal } from './helpersAnimal';
 
 // ==========================================
 // TIPOS
@@ -64,6 +65,16 @@ export default function DetalhesAnimalCampos({
 }: DetalhesAnimalCamposProps) {
   const { formatarPesoEspecie, formatarAreaEspecie } = useUnidades();
 
+  const ehColmeia = animal.registro === 'COLMEIA';
+  const ehGrupo = animal.registro === 'GRUPO';
+  const individual = !ehColmeia && !ehGrupo;
+
+  // Nome do campo no formulário da espécie (ex.: pasto vira "Galpão" nas aves)
+  const rotuloDoCampo = (id: string, padrao: string): string =>
+    (formularioConfig?.secoes || [])
+      .flatMap((secao: any) => secao.campos || [])
+      .find((c: any) => c.id === id)?.label || padrao;
+
   // VISUAL: fundo do corpo do card conforme a situação do animal
   const tema = temaCardAnimal(animal);
 
@@ -87,21 +98,19 @@ export default function DetalhesAnimalCampos({
     // VISUAL: grade dos campos (1 coluna em telas pequenas, 2 em médias+, espaçamento 3)
     <div className={`p-6 grid grid-cols-1 md:grid-cols-2 gap-3 ${tema.body}`}>
 
-      <Campo rotulo="Espécie" icone={Layers}>{animal.especie?.nome || '-'}</Campo>
-      <Campo rotulo="Raça" icone={Tag}>{animal.raca?.nome || '-'}</Campo>
+      {!ehColmeia && <Campo rotulo="Espécie" icone={Layers}>{animal.especie?.nome || '-'}</Campo>}
+      <Campo rotulo={rotuloDoCampo('racaId', 'Raça')} icone={Tag}>{animal.raca?.nome || '-'}</Campo>
       <Campo rotulo="Categoria" icone={ClipboardList}>{animal.categoria?.nome || '-'}</Campo>
-      <Campo rotulo="Sexo" icone={Hash}>{animal.sexo || '-'}</Campo>
+      {individual && <Campo rotulo="Sexo" icone={Hash}>{animal.sexo || '-'}</Campo>}
 
-      <Campo rotulo="Peso" icone={Scale}>
+      <Campo rotulo={ehGrupo ? 'Peso médio por cabeça' : 'Peso'} icone={Scale}>
         {formatarPesoEspecie(animal.peso, unidadePeso)}
       </Campo>
 
-      <Campo rotulo="Pasto Atual" icone={MapPin}>
-        {/* VISUAL: nome do pasto em verde da marca */}
+      <Campo rotulo={rotuloDoCampo('pastoId', 'Pasto Atual')} icone={MapPin}>
         <span className="text-[#1b4332]">
-          {animal.pasto?.nome || 'SEM PASTO'}
+          {animal.pasto?.nome || formularioConfig?.rotuloSemPasto || 'SEM PASTO'}
           {animal.pasto?.hectares ? (
-            // VISUAL: área entre parênteses em cinza (sem negrito)
             <span className="text-gray-500 font-normal">
               {' '}({formatarAreaEspecie(animal.pasto.hectares, unidadeArea)})
             </span>
@@ -109,17 +118,38 @@ export default function DetalhesAnimalCampos({
         </span>
       </Campo>
 
-      <Campo rotulo="Nascimento" icone={Calendar}>{formatarData(animal.dataNascimento)}</Campo>
+      {!ehColmeia && (
+        <Campo rotulo="Nascimento" icone={Calendar}>{formatarData(animal.dataNascimento)}</Campo>
+      )}
       <Campo rotulo="Origem" icone={Home}>
         {animal.origem || '-'}
         {animal.origemVendedor ? ` — ${animal.origemVendedor}` : ''}
       </Campo>
 
-      <Campo rotulo="Genealogia" icone={Dna}>
-        Pai: {animal.paiBrinco || '-'} · Mãe: {animal.maeBrinco || '-'}
-      </Campo>
+      {individual && (
+        <Campo rotulo="Genealogia" icone={Dna}>
+          Pai: {animal.paiBrinco || '-'} · Mãe: {animal.maeBrinco || '-'}
+        </Campo>
+      )}
 
       <Campo rotulo="Status" icone={ShieldCheck}>{animal.status || '-'}</Campo>
+
+      <Campo rotulo="Registro">
+        {ehColmeia
+          ? 'Colmeia'
+          : ehGrupo
+            ? `Grupo de ${Number(animal.quantidade).toLocaleString('pt-BR')} cabeças`
+            : 'Animal identificado'}
+      </Campo>
+      <Campo rotulo="Lote / Ciclo">
+        {animal.lote?.nome || 'Sem lote'} · {animal.ciclo?.nome || 'Sem ciclo'}
+      </Campo>
+      {animal.valorCompra !== null && animal.valorCompra !== undefined && (
+        <Campo rotulo="Compra">
+          {Number(animal.valorCompra).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+          {' em '}{formatarData(animal.dataCompra)}
+        </Campo>
+      )}
 
       {/* CAMPOS PERSONALIZADOS */}
       {camposCustomizados.length > 0 && (

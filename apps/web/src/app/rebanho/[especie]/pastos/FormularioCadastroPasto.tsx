@@ -5,6 +5,9 @@
 // ==========================================
 import { useState } from 'react';
 import { X, Save, AlertCircle, Ruler } from 'lucide-react';
+import { useUnidades } from '../../../../contexts/UnidadesContext';
+import { pedir } from '@/utils/api';
+import { areaParaHa, haParaUnidade, rotuloArea } from '@/utils/unidades';
 
 // ==========================================
 // TIPOS
@@ -18,33 +21,6 @@ type FormularioCadastroPastoProps = {
 };
 
 // ==========================================
-// HELPERS DE CONVERSÃO
-// ==========================================
-// Converte o valor digitado (na unidade da espécie) para hectares (armazenamento)
-function paraHectares(valor: number, unidade?: string | null): number {
-  const u = String(unidade || 'HECTARE').toUpperCase();
-  if (u === 'KM2') return valor * 100;      // km² → ha
-  if (u === 'M2') return valor / 10000;     // m² → ha
-  return valor;                              // ha → ha
-}
-
-// Converte hectares (armazenado) para a unidade da espécie (exibição)
-function deHectares(ha: number, unidade?: string | null): number {
-  const u = String(unidade || 'HECTARE').toUpperCase();
-  if (u === 'KM2') return ha / 100;
-  if (u === 'M2') return ha * 10000;
-  return ha;
-}
-
-// Label da unidade
-function labelUnidade(unidade?: string | null): string {
-  const u = String(unidade || 'HECTARE').toUpperCase();
-  if (u === 'KM2') return 'km²';
-  if (u === 'M2') return 'm²';
-  return 'hectares';
-}
-
-// ==========================================
 // COMPONENTE
 // ==========================================
 export default function FormularioCadastroPasto({
@@ -55,11 +31,13 @@ export default function FormularioCadastroPasto({
   onCancelar,
 }: FormularioCadastroPastoProps) {
   const editando = !!pasto;
-  const unidadeLabel = labelUnidade(unidadeAreaEspecie);
+  const { unidadeArea: unidadeGeral } = useUnidades();
+  const unidade = unidadeAreaEspecie || unidadeGeral;
+  const unidadeLabel = rotuloArea(unidade);
 
   // Inicializa o valor da área já convertido para a unidade da espécie
   const valorInicialArea = pasto?.hectares
-    ? deHectares(Number(pasto.hectares), unidadeAreaEspecie)
+    ? haParaUnidade(Number(pasto.hectares), unidade)
     : '';
 
   const [formData, setFormData] = useState({
@@ -111,7 +89,7 @@ export default function FormularioCadastroPasto({
     setSalvando(true);
     try {
       // Converte da unidade da espécie para hectares
-      const hectaresConvertido = paraHectares(Number(formData.hectares), unidadeAreaEspecie);
+      const hectaresConvertido = areaParaHa(formData.hectares, unidade);
 
       const payload = {
         nome: formData.nome.trim().toUpperCase(),
@@ -121,23 +99,7 @@ export default function FormularioCadastroPasto({
         especiesIds: formData.especiesIds,
       };
 
-      const url = editando
-        ? `http://127.0.0.1:3333/api/pastos/${pasto.id}`
-        : 'http://127.0.0.1:3333/api/pastos';
-
-      const method = editando ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Erro ao salvar pasto.');
-      }
-
+      await pedir(editando ? `pastos/${pasto.id}` : 'pastos', editando ? 'PUT' : 'POST', payload);
       onSalvar();
     } catch (error: any) {
       setErro(error.message || 'Erro ao salvar pasto.');
@@ -154,7 +116,7 @@ export default function FormularioCadastroPasto({
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 max-w-3xl mx-auto">
       <div className="flex items-center justify-between mb-4 border-b pb-2">
         <h2 className="text-xl font-bold text-[#1b4332]">
-          {editando ? `Editar Pasto — ${pasto.nome}` : 'Novo Pasto / Lote'}
+          {editando ? `Editar Pasto — ${pasto.nome}` : 'Novo Pasto'}
         </h2>
         {onCancelar && (
           <button onClick={onCancelar} className="text-gray-400 hover:text-gray-700">
@@ -190,12 +152,12 @@ export default function FormularioCadastroPasto({
             </label>
             <input
               type="number"
-              step={unidadeAreaEspecie === 'M2' ? '1' : '0.1'}
+              step="any"
               min="0"
               className={inputClass}
               value={formData.hectares}
               onChange={(e) => setFormData({ ...formData, hectares: e.target.value })}
-              placeholder={unidadeAreaEspecie === 'M2' ? 'EX: 50000' : 'EX: 20.5'}
+              placeholder={unidade === 'M2' ? 'EX: 50000' : 'EX: 20.5'}
               required
             />
           </div>

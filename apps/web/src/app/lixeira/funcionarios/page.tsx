@@ -1,16 +1,16 @@
 'use client';
 
-import { Users } from 'lucide-react';
-import EmBreveModulo from '../EmBreveModulo';
+import ListaLixeira from '../ListaLixeira';
 
 export default function LixeiraFuncionarios() {
   return (
-    <EmBreveModulo
-      titulo="Lixeira - Funcionários"
-      descricao="Restauração de itens excluídos do módulo de Funcionários."
-      Icone={Users}
-      corIcone="text-rose-500"
-      corFundoIcone="bg-rose-50"
+    <ListaLixeira
+      tipo="funcionarios"
+      titulo="Funcionários"
+      colunas={[
+        { nome: 'Nome', valor: (f) => f.nome },
+        { nome: 'Cargo', valor: (f) => f.cargo || '-' },
+      ]}
     />
   );
 }

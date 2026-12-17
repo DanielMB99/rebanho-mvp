@@ -88,7 +88,7 @@ export default function CardsEstatisticasEspecie({
     {
       titulo: 'Área Ocupada',
       valor: formatarAreaEspecie(dados.areaOcupada, unidadeArea),
-      subtitulo: 'Soma de pastos ativos',
+      subtitulo: 'Parte da espécie nos pastos',
       Icone: Tractor,
       borda: 'border-green-500',
       bgIcone: 'bg-green-50',

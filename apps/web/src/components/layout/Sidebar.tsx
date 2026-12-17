@@ -15,6 +15,7 @@ import {
   Users,
   Settings,
   Trash2,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -25,12 +26,13 @@ import {
 type SidebarProps = {
   nomeFazenda: string;
   badgeLixeira: number;
+  gestor: boolean; // ADMIN ou GERENTE
 };
 
 // ==========================================
 // COMPONENTE
 // ==========================================
-export default function Sidebar({ nomeFazenda, badgeLixeira }: SidebarProps) {
+export default function Sidebar({ nomeFazenda, badgeLixeira, gestor }: SidebarProps) {
   const pathname = usePathname();
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -144,6 +146,17 @@ export default function Sidebar({ nomeFazenda, badgeLixeira }: SidebarProps) {
           {!isExpanded && <span className={tooltipClass}>Maquinários</span>}
         </Link>
 
+        {/* Insumos */}
+        <Link
+          href="/insumos"
+          className={`relative group ${itemClass('/insumos')}`}
+          title={isExpanded ? undefined : 'Insumos'}
+        >
+          <Package size={26} className="min-w-[26px]" />
+          {isExpanded && <span className="font-medium ml-3">Insumos</span>}
+          {!isExpanded && <span className={tooltipClass}>Insumos</span>}
+        </Link>
+
         {/* Financeiro */}
         <Link
           href="/financeiro"
@@ -155,16 +168,18 @@ export default function Sidebar({ nomeFazenda, badgeLixeira }: SidebarProps) {
           {!isExpanded && <span className={tooltipClass}>Financeiro</span>}
         </Link>
 
-        {/* Funcionários */}
-        <Link
-          href="/funcionarios"
-          className={`relative group ${itemClass('/funcionarios')}`}
-          title={isExpanded ? undefined : 'Funcionários'}
-        >
-          <Users size={26} className="min-w-[26px]" />
-          {isExpanded && <span className="font-medium ml-3">Funcionários</span>}
-          {!isExpanded && <span className={tooltipClass}>Funcionários</span>}
-        </Link>
+        {/* Funcionários: só gestores, por causa dos salários */}
+        {gestor && (
+          <Link
+            href="/funcionarios"
+            className={`relative group ${itemClass('/funcionarios')}`}
+            title={isExpanded ? undefined : 'Funcionários'}
+          >
+            <Users size={26} className="min-w-[26px]" />
+            {isExpanded && <span className="font-medium ml-3">Funcionários</span>}
+            {!isExpanded && <span className={tooltipClass}>Funcionários</span>}
+          </Link>
+        )}
 
       </nav>
 

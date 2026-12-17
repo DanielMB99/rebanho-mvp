@@ -4,7 +4,8 @@
 import CardsEstatisticasEspecie from '../../../components/rebanho/CardsEstatisticasEspecie';
 import BlocoGrafico from '../../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../../components/graficos/GraficoBarras';
-import GraficoDonut from '../../../components/graficos/GraficoDonut';
+import { buscarNoServidor } from '@/utils/apiServidor';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
@@ -29,10 +30,7 @@ async function getEstatisticas(especie: string) {
   };
 
   try {
-    const res = await fetch(
-      `http://127.0.0.1:3333/api/dashboard/estatisticas/${especie.toUpperCase()}`,
-      { cache: 'no-store' }
-    );
+    const res = await buscarNoServidor(`dashboard/estatisticas/${especie.toUpperCase()}`);
     if (!res.ok) return padrao;
     const data = await res.json();
     return { ...padrao, ...data };
@@ -41,19 +39,14 @@ async function getEstatisticas(especie: string) {
   }
 }
 
-// Busca unidade de peso/área da espécie
-async function getUnidadesEspecie(especie: string) {
+// Unidades próprias da espécie (vazias seguem a unidade geral)
+async function getEspecie(especie: string) {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
-    if (!res.ok) return { unidadePeso: null, unidadeArea: null };
-    const lista = await res.json();
-    const esp = lista.find((e: any) => e.id === especie.toUpperCase());
-    return {
-      unidadePeso: esp?.unidadePeso || null,
-      unidadeArea: esp?.unidadeArea || null,
-    };
+    const res = await buscarNoServidor('especies');
+    const especies = res.ok ? await res.json() : [];
+    return especies.find((e: any) => e.id === especie) ?? null;
   } catch {
-    return { unidadePeso: null, unidadeArea: null };
+    return null;
   }
 }
 
@@ -68,15 +61,16 @@ export default async function EstatisticasEspecie({
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
 
-  const [dados, unidades] = await Promise.all([
+  const [dados, especieAtual] = await Promise.all([
     getEstatisticas(especieFormatada),
-    getUnidadesEspecie(especieFormatada),
+    getEspecie(especieFormatada),
   ]);
 
   // ------------------------------------------
-  // DADOS DERIVADOS PARA OS 6 GRÁFICOS
+  // DADOS DERIVADOS PARA OS 5 GRÁFICOS
   // ------------------------------------------
 
+  // 1) Categorias (quantidade) — barras
   const dadosCategorias = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -85,6 +79,7 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
+  // 2) Peso médio por categoria — barras
   const dadosPesoMedioCategoria = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -93,6 +88,7 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
+  // 3) Peso total por categoria — barras
   const dadosPesoTotalCategoria = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -101,6 +97,7 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
+  // 4) Situação — barras
   const dadosStatus = (dados.statusSanitario || [])
     .map((s: any) => ({
       nome: s.status || 'SEM STATUS',
@@ -108,15 +105,12 @@ export default async function EstatisticasEspecie({
     }))
     .filter((s: any) => s.valor > 0);
 
-  const dadosSituacaoOperacional = dadosStatus;
-
+  // 5) Ativos x Bloqueados x Inativos — barras
   const dadosStatusOperacional = [
     { nome: 'Ativos', valor: dados.animaisAtivos || 0 },
     { nome: 'Bloqueados', valor: dados.animaisBloqueados || 0 },
     { nome: 'Inativos', valor: dados.animaisInativos || 0 },
   ].filter((d) => d.valor > 0);
-
-  const totalStatusOperacional = dadosStatusOperacional.reduce((acc, d) => acc + d.valor, 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -125,18 +119,18 @@ export default async function EstatisticasEspecie({
       <div>
         <h2 className="text-2xl font-bold text-[#1b4332]">Estatísticas de {especieFormatada}S</h2>
         <p className="text-sm text-gray-500">
-          Visão geral do rebanho de {especieFormatada.toLowerCase()}s.
+          Visão geral do rebanho de {nomeNoPlural(especieFormatada).toLowerCase()}.
         </p>
       </div>
 
-      {/* CARDS */}
+      {/* CARDS (4 visíveis + setas cima/baixo) */}
       <CardsEstatisticasEspecie
         dados={dados}
-        unidadePeso={unidades.unidadePeso}
-        unidadeArea={unidades.unidadeArea}
+        unidadePeso={especieAtual?.unidadePeso}
+        unidadeArea={especieAtual?.unidadeArea}
       />
 
-      {/* GRÁFICOS (6) */}
+      {/* GRÁFICOS (5) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         {/* 1 — Distribuição por Categoria */}
@@ -150,21 +144,10 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 2 — Status Sanitário */}
-        <BlocoGrafico titulo="Status Sanitário da Espécie">
-          <GraficoDonut
-            dados={dadosStatus}
-            dataKey="valor"
-            nameKey="nome"
-            tituloCentro={`${dados.totalAnimais} animais`}
-            tipoUnidade="numero"
-          />
-        </BlocoGrafico>
-
-        {/* 3 — Situação Operacional */}
-        <BlocoGrafico titulo="Situação Operacional">
+        {/* 2 — Situação */}
+        <BlocoGrafico titulo="Animais por Situação">
           <GraficoBarras
-            dados={dadosSituacaoOperacional}
+            dados={dadosStatus}
             dataKey="valor"
             nameKey="nome"
             corBase="#2563eb"
@@ -172,18 +155,18 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 4 — Ativos x Bloqueados x Inativos */}
+        {/* 3 — Ativos x Bloqueados x Inativos */}
         <BlocoGrafico titulo="Ativos × Bloqueados × Inativos">
-          <GraficoDonut
+          <GraficoBarras
             dados={dadosStatusOperacional}
             dataKey="valor"
             nameKey="nome"
-            tituloCentro={`${totalStatusOperacional} animais`}
+            corBase="#1b4332"
             tipoUnidade="numero"
           />
         </BlocoGrafico>
 
-        {/* 5 — Peso Médio por Categoria (usa unidade da espécie) */}
+        {/* 4 — Peso Médio por Categoria */}
         <BlocoGrafico titulo="Peso Médio por Categoria">
           <GraficoBarras
             dados={dadosPesoMedioCategoria}
@@ -191,11 +174,11 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#8b5cf6"
             tipoUnidade="peso"
-            unidadeEspecie={unidades.unidadePeso}
+            unidadeEspecie={especieAtual?.unidadePeso}
           />
         </BlocoGrafico>
 
-        {/* 6 — Peso Total por Categoria (usa unidade da espécie) */}
+        {/* 5 — Peso Total por Categoria */}
         <BlocoGrafico titulo="Peso Total por Categoria">
           <GraficoBarras
             dados={dadosPesoTotalCategoria}
@@ -203,7 +186,7 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#f59e0b"
             tipoUnidade="peso"
-            unidadeEspecie={unidades.unidadePeso}
+            unidadeEspecie={especieAtual?.unidadePeso}
           />
         </BlocoGrafico>
 

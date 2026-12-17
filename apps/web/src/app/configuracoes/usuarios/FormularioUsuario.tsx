@@ -5,6 +5,7 @@
 // ==========================================
 import { useState } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -70,8 +71,8 @@ export default function FormularioUsuario({
       }
 
       const url = editando
-        ? `http://127.0.0.1:3333/api/usuarios/${usuario.id}`
-        : 'http://127.0.0.1:3333/api/usuarios';
+        ? `${API_URL}/api/usuarios/${usuario.id}`
+        : `${API_URL}/api/usuarios`;
 
       const method = editando ? 'PUT' : 'POST';
 
@@ -225,7 +226,7 @@ export default function FormularioUsuario({
                   placeholder={
                     editando
                       ? 'Deixe em branco para manter a senha atual'
-                      : 'Defina uma senha (opcional)'
+                      : 'Mínimo de 8 caracteres; sem senha, não entra no sistema'
                   }
                   autoComplete="new-password"
                 />

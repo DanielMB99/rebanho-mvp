@@ -19,13 +19,14 @@ import {
   Package,
 } from 'lucide-react';
 import Saudacao from './saudacao';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getDashboardGeral() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/dashboard/geral', { cache: 'no-store' });
+    const res = await buscarNoServidor('dashboard/geral');
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -35,24 +36,30 @@ async function getDashboardGeral() {
 
 async function getUsuarios() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/usuarios', { cache: 'no-store' });
-    if (!res.ok) return [];
+    const res = await buscarNoServidor('usuarios');
+    // 403: só administradores veem os usuários, e o card some para os demais
+    if (!res.ok) return null;
     return res.json();
   } catch {
-    return [];
+    return null;
+  }
+}
+
+async function getPastosAtivos() {
+  try {
+    const res = await buscarNoServidor('pastos?status=ATIVO');
+    return res.ok ? (await res.json()).length : 0;
+  } catch {
+    return 0;
   }
 }
 
 async function getLixeira() {
   try {
-    let total = 0;
-    const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais', { cache: 'no-store' });
-    if (resAnimais.ok) total += (await resAnimais.json()).length;
-
-    const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos', { cache: 'no-store' });
-    if (resPastos.ok) total += (await resPastos.json()).length;
-
-    return total;
+    const res = await buscarNoServidor('lixeira/contagem');
+    if (!res.ok) return 0;
+    const contagem: Record<string, number | null> = await res.json();
+    return Object.values(contagem).reduce<number>((acc, n) => acc + (n ?? 0), 0);
   } catch {
     return 0;
   }
@@ -75,15 +82,15 @@ function dataPorExtenso(): string {
 // COMPONENTE PRINCIPAL (SERVER COMPONENT)
 // ==========================================
 export default async function InicialPage() {
-  const [dados, usuarios, lixeira] = await Promise.all([
+  const [dados, usuarios, lixeira, pastosAtivos] = await Promise.all([
     getDashboardGeral(),
     getUsuarios(),
     getLixeira(),
+    getPastosAtivos(),
   ]);
 
   const totalAnimais = dados?.totalAnimais ?? 0;
-  const pastosAtivos = dados?.topPastos?.length ?? 0;
-  const totalUsuarios = Array.isArray(usuarios) ? usuarios.length : 0;
+  const totalUsuarios = Array.isArray(usuarios) ? usuarios.length : null;
   const totalLixeira = lixeira || 0;
 
   // Atalhos dos módulos
@@ -126,30 +133,30 @@ export default async function InicialPage() {
     },
     {
       nome: 'Financeiro',
-      descricao: 'Receitas, despesas e fluxo',
+      descricao: 'Despesas e rateio por produto',
       href: '/financeiro',
       Icone: CircleDollarSign,
       corIcone: 'text-purple-600',
       bgIcone: 'bg-purple-50',
-      emBreve: true,
+      emBreve: false,
     },
     {
       nome: 'Funcionários',
-      descricao: 'Equipe e cargos',
+      descricao: 'Equipe e pagamentos',
       href: '/funcionarios',
       Icone: Users,
       corIcone: 'text-rose-600',
       bgIcone: 'bg-rose-50',
-      emBreve: true,
+      emBreve: false,
     },
     {
       nome: 'Insumos',
-      descricao: 'Estoque de insumos',
+      descricao: 'Compras, estoque e aplicação',
       href: '/insumos',
       Icone: Package,
       corIcone: 'text-amber-600',
       bgIcone: 'bg-amber-50',
-      emBreve: true,
+      emBreve: false,
     },
     {
       nome: 'Configurações',
@@ -240,18 +247,20 @@ export default async function InicialPage() {
           </div>
         </Link>
 
-        <Link
-          href="/configuracoes/usuarios"
-          className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-purple-500 flex items-center gap-4 hover:shadow-md transition-all"
-        >
-          <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center shrink-0">
-            <Users size={24} className="text-purple-500" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-gray-500 font-medium uppercase">Usuários</p>
-            <p className="text-2xl font-bold text-gray-800">{totalUsuarios}</p>
-          </div>
-        </Link>
+        {totalUsuarios !== null && (
+          <Link
+            href="/configuracoes/usuarios"
+            className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-purple-500 flex items-center gap-4 hover:shadow-md transition-all"
+          >
+            <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center shrink-0">
+              <Users size={24} className="text-purple-500" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-gray-500 font-medium uppercase">Usuários</p>
+              <p className="text-2xl font-bold text-gray-800">{totalUsuarios}</p>
+            </div>
+          </Link>
+        )}
 
         <Link
           href="/lixeira"
@@ -279,7 +288,8 @@ export default async function InicialPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {modulos.map((m) => (
+          {/* Sem equipe na resposta, o usuário não é gestor */}
+          {modulos.filter((m) => m.href !== '/funcionarios' || dados?.equipe).map((m) => (
             <Link
               key={m.nome}
               href={m.href}
@@ -338,18 +348,20 @@ export default async function InicialPage() {
           </div>
         </Link>
 
-        <Link
-          href="/configuracoes/usuarios"
-          className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:border-[#2d6a4f] transition-all flex items-center gap-3"
-        >
-          <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center">
-            <UserCog size={20} className="text-purple-600" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-gray-800">Gerenciar usuários</p>
-            <p className="text-xs text-gray-500">Quem pode acessar o sistema.</p>
-          </div>
-        </Link>
+        {totalUsuarios !== null && (
+          <Link
+            href="/configuracoes/usuarios"
+            className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 hover:border-[#2d6a4f] transition-all flex items-center gap-3"
+          >
+            <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center">
+              <UserCog size={20} className="text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-gray-800">Gerenciar usuários</p>
+              <p className="text-xs text-gray-500">Quem pode acessar o sistema.</p>
+            </div>
+          </Link>
+        )}
       </section>
 
       {/* RODAPÉ */}

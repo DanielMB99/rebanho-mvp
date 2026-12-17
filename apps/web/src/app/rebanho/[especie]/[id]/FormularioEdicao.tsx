@@ -5,6 +5,7 @@
 // ==========================================
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -79,7 +80,7 @@ export default function FormularioEdicao({
         especieId,
       };
 
-      const res = await fetch(`http://127.0.0.1:3333/api/animais/${animal.id}`, {
+      const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

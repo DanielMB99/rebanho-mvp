@@ -43,14 +43,28 @@ export default async function EspecieLayout({
           href={`/rebanho/${especie}/lista`} 
           className="px-4 py-2 text-sm font-medium text-gray-700 rounded-t-md border border-transparent hover:bg-white hover:text-[#1b4332] whitespace-nowrap transition-colors"
         >
-          Lista de Animais
+          Lista
         </Link>
         
         <Link 
           href={`/rebanho/${especie}/pastos`} 
           className="px-4 py-2 text-sm font-medium text-gray-700 rounded-t-md border border-transparent hover:bg-white hover:text-[#1b4332] whitespace-nowrap transition-colors"
         >
-          Pastos / Lotes
+          Pastos
+        </Link>
+
+        <Link 
+          href={`/rebanho/${especie}/lotes`} 
+          className="px-4 py-2 text-sm font-medium text-gray-700 rounded-t-md border border-transparent hover:bg-white hover:text-[#1b4332] whitespace-nowrap transition-colors"
+        >
+          Lotes
+        </Link>
+
+        <Link 
+          href={`/rebanho/${especie}/ciclos`} 
+          className="px-4 py-2 text-sm font-medium text-gray-700 rounded-t-md border border-transparent hover:bg-white hover:text-[#1b4332] whitespace-nowrap transition-colors"
+        >
+          Ciclos
         </Link>
 
         <Link 

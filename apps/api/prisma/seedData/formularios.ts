@@ -36,7 +36,7 @@ export const formularioBovino = {
       campos: [
         { id: 'peso', label: 'Peso (kg)', tipo: 'numero', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
         { id: 'dataUltimaPesagem', label: 'Data da Pesagem', tipo: 'data', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
-        { id: 'pastoId', label: 'Pasto / Lote', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+        { id: 'pastoId', label: 'Pasto', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
       ],
     },
     {
@@ -62,7 +62,7 @@ export const formularioAves = {
       titulo: 'Identificação',
       ordem: 1,
       campos: [
-        { id: 'identificacao', label: 'Anilha / Código', tipo: 'texto', fixo: true, visivel: true, obrigatorio: true, ordem: 1 },
+        { id: 'identificacao', label: 'Código / Anilha', tipo: 'texto', fixo: true, visivel: true, obrigatorio: true, ordem: 1 },
         { id: 'nome', label: 'Nome / Apelido', tipo: 'texto', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
         { id: 'dataNascimento', label: 'Data Nascimento', tipo: 'data', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
       ],
@@ -79,13 +79,22 @@ export const formularioAves = {
       ],
     },
     {
+      id: 'peso_local',
+      titulo: 'Peso e local',
+      ordem: 3,
+      campos: [
+        { id: 'pastoId', label: 'Galpão', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
+        { id: 'peso', label: 'Peso por cabeça (kg)', tipo: 'numero', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
+        { id: 'dataUltimaPesagem', label: 'Data da pesagem', tipo: 'data', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+      ],
+    },
+    {
       id: 'aves',
       titulo: 'Dados de Avicultura',
-      ordem: 3,
+      ordem: 4,
       campos: [
         { id: 'custom_finalidade', label: 'Finalidade', tipo: 'selecao', opcoes: [{ valor: 'OVO', label: 'OVO' }, { valor: 'CARNE', label: 'CARNE' }, { valor: 'DUPLA', label: 'DUPLA' }], fixo: false, visivel: true, obrigatorio: false, ordem: 1 },
         { id: 'custom_vacinacao', label: 'Vacinação em dia?', tipo: 'booleano', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
-        { id: 'custom_instalacao', label: 'Instalação', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 3 },
       ],
     },
   ],
@@ -117,11 +126,20 @@ export const formularioPeixes = {
       ],
     },
     {
-      id: 'pesca',
-      titulo: 'Dados de Piscicultura',
+      id: 'peso_local',
+      titulo: 'Peso e local',
       ordem: 3,
       campos: [
-        { id: 'custom_tanque', label: 'Tanque / Viveiro', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 1 },
+        { id: 'pastoId', label: 'Tanque / Viveiro', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
+        { id: 'peso', label: 'Peso por cabeça (kg)', tipo: 'numero', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
+        { id: 'dataUltimaPesagem', label: 'Data da pesagem', tipo: 'data', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+      ],
+    },
+    {
+      id: 'pesca',
+      titulo: 'Dados de Piscicultura',
+      ordem: 4,
+      campos: [
         { id: 'custom_ph', label: 'PH da água', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
         { id: 'custom_temperatura', label: 'Temperatura (°C)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 3 },
         { id: 'custom_densidade', label: 'Densidade (peixes/m³)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 4 },
@@ -132,15 +150,18 @@ export const formularioPeixes = {
 
 export const formularioAbelhas = {
   versao: 1,
-  rotuloSemPasto: 'SEM COLMEIA',
+  rotuloSemPasto: 'SEM APIÁRIO',
   secoes: [
     {
       id: 'identificacao',
-      titulo: 'Identificação',
+      titulo: 'Colmeia',
       ordem: 1,
       campos: [
         { id: 'identificacao', label: 'Código da Colmeia', tipo: 'texto', fixo: true, visivel: true, obrigatorio: true, ordem: 1 },
-        { id: 'nome', label: 'Nome / Apelido', tipo: 'texto', fixo: true, visivel: true, obrigatorio: false, ordem: 2 },
+        { id: 'racaId', label: 'Espécie de abelha', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: true, ordem: 2 },
+        { id: 'categoriaId', label: 'Categoria', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 3 },
+        { id: 'situacao', label: 'Situação', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: true, ordem: 4 },
+        { id: 'pastoId', label: 'Apiário / Local', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 5 },
       ],
     },
     {
@@ -148,10 +169,8 @@ export const formularioAbelhas = {
       titulo: 'Dados de Apicultura / Meliponicultura',
       ordem: 2,
       campos: [
-        { id: 'racaId', label: 'Tipo / Espécie', tipo: 'selecao', fixo: true, visivel: true, obrigatorio: false, ordem: 1 },
-        { id: 'custom_rainha', label: 'Rainha marcada?', tipo: 'booleano', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
-        { id: 'custom_florada', label: 'Florada predominante', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 3 },
-        { id: 'custom_producao', label: 'Produção de mel (kg/ano)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 4 },
+        { id: 'custom_florada', label: 'Florada predominante', tipo: 'texto', fixo: false, visivel: true, obrigatorio: false, ordem: 1 },
+        { id: 'custom_producao', label: 'Produção de mel (kg/ano)', tipo: 'numero', fixo: false, visivel: true, obrigatorio: false, ordem: 2 },
       ],
     },
   ],

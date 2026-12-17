@@ -5,6 +5,7 @@
 // ==========================================
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // TIPOS
@@ -31,7 +32,7 @@ export default function AbaCategorias({
     e.preventDefault();
     if (!novaCategoria.trim()) return;
 
-    await fetch('http://127.0.0.1:3333/api/categorias', {
+    await fetch(`${API_URL}/api/categorias`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nome: novaCategoria.trim().toUpperCase(), especieId: especie }),
@@ -44,7 +45,7 @@ export default function AbaCategorias({
 
   const excluirCategoria = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir?')) return;
-    await fetch(`http://127.0.0.1:3333/api/categorias/${id}`, { method: 'DELETE' });
+    await fetch(`${API_URL}/api/categorias/${id}`, { method: 'DELETE' });
     recarregar();
   };
 

@@ -4,16 +4,16 @@
 import CardsEstatisticasGerais from '../../components/rebanho/CardsEstatisticasGerais';
 import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
 import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
-import GraficoPizza from '../../components/graficos/GraficoPizza';
-import GraficoDonut from '../../components/graficos/GraficoDonut';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
+import { buscarNoServidor } from '@/utils/apiServidor';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getEspecies() {
   try {
-    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    const res = await buscarNoServidor('especies');
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -38,11 +38,11 @@ async function getEstatisticas(especie?: string) {
   };
 
   try {
-    const url = especie
-      ? `http://127.0.0.1:3333/api/dashboard/estatisticas?especie=${especie}`
-      : 'http://127.0.0.1:3333/api/dashboard/estatisticas';
+    const caminho = especie
+      ? `dashboard/estatisticas?especie=${especie}`
+      : `dashboard/estatisticas`;
 
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await buscarNoServidor(caminho);
     if (!res.ok) return padrao;
     return res.json();
   } catch {
@@ -76,19 +76,19 @@ export default async function VisaoGeralRebanho() {
 
   // Total de animais por espécie
   const totalPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: esp.estatisticas.totalAnimais,
   }));
 
   // Taxa de lotação por espécie
   const lotacaoPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: Number(esp.estatisticas.taxaLotacao) || 0,
   }));
 
   // Animais bloqueados por espécie
   const bloqueadosPorEspecie = especiesComEstatisticas.map((esp) => ({
-    nome: esp.nome.charAt(0) + esp.nome.slice(1).toLowerCase() + 's',
+    nome: nomeNoPlural(esp.nome),
     valor: esp.estatisticas.animaisBloqueados,
   }));
 
@@ -122,23 +122,9 @@ export default async function VisaoGeralRebanho() {
       </div>
 
       {/* ==========================================
-          GRÁFICOS (6)
+          GRÁFICOS (4)
           ========================================== */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        <BlocoGrafico titulo="Ocupação de Área por Cultura">
-          <GraficoPizza dados={estatisticasGerais.areaPorEspecie || []} />
-        </BlocoGrafico>
-
-        <BlocoGrafico titulo="Distribuição de Área por Espécie">
-          <GraficoDonut
-            dados={areaPorEspecie}
-            dataKey="valor"
-            nameKey="nome"
-            tituloCentro={`${areaPorEspecie.length} espécies`}
-            tipoUnidade="area"
-          />
-        </BlocoGrafico>
 
         <BlocoGrafico titulo="Total de Animais por Espécie">
           <GraficoBarras

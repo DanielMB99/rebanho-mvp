@@ -5,7 +5,8 @@
 // ==========================================
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse, Package, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse } from 'lucide-react';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // COMPONENTE PRINCIPAL (LIXEIRA DO MÓDULO REBANHO)
@@ -13,8 +14,7 @@ import { ArrowLeft, Trash2, RotateCcw, PawPrint, Warehouse, Package, AlertTriang
 export default function LixeiraRebanho() {
   const [animaisDeletados, setAnimaisDeletados] = useState<any[]>([]);
   const [pastosDeletados, setPastosDeletados] = useState<any[]>([]);
-  const [insumosDeletados, setInsumosDeletados] = useState<any[]>([]); // reservado (backend ainda não existe)
-  const [abaAtiva, setAbaAtiva] = useState<'animais' | 'pastos' | 'insumos'>('animais');
+  const [abaAtiva, setAbaAtiva] = useState<'animais' | 'pastos'>('animais');
   const [carregando, setCarregando] = useState(true);
 
   // ==========================================
@@ -23,15 +23,11 @@ export default function LixeiraRebanho() {
   const carregarLixeira = async () => {
     setCarregando(true);
     try {
-      const resAnimais = await fetch('http://127.0.0.1:3333/api/lixeira/animais');
+      const resAnimais = await fetch(`${API_URL}/api/lixeira/animais`);
       if (resAnimais.ok) setAnimaisDeletados(await resAnimais.json());
 
-      const resPastos = await fetch('http://127.0.0.1:3333/api/lixeira/pastos');
+      const resPastos = await fetch(`${API_URL}/api/lixeira/pastos`);
       if (resPastos.ok) setPastosDeletados(await resPastos.json());
-
-      // Insumos: backend ainda não existe — mantém vazio por enquanto
-      // const resInsumos = await fetch('http://127.0.0.1:3333/api/lixeira/insumos');
-      // if (resInsumos.ok) setInsumosDeletados(await resInsumos.json());
     } catch (error) {
       console.error("Erro ao carregar lixeira do rebanho:", error);
     } finally {
@@ -46,15 +42,10 @@ export default function LixeiraRebanho() {
   // ==========================================
   // RESTAURAR ITEM
   // ==========================================
-  const restaurarItem = async (tipo: 'animais' | 'pastos' | 'insumos', id: string) => {
-    if (tipo === 'insumos') {
-      alert('Restauração de insumos será habilitada em breve.');
-      return;
-    }
-
+  const restaurarItem = async (tipo: 'animais' | 'pastos', id: string) => {
     if (!confirm('Deseja restaurar este item para a lista ativa?')) return;
 
-    const res = await fetch(`http://127.0.0.1:3333/api/lixeira/${tipo}/${id}/restaurar`, {
+    const res = await fetch(`${API_URL}/api/lixeira/${tipo}/${id}/restaurar`, {
       method: 'PUT'
     });
 
@@ -81,12 +72,12 @@ export default function LixeiraRebanho() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Lixeira - Rebanho</h1>
-          <p className="text-sm text-gray-500">Restaure itens excluídos ou aguarde a limpeza automática (90 dias).</p>
+          <p className="text-sm text-gray-500">Restaure animais e pastos excluídos.</p>
         </div>
       </div>
 
       {/* CARDS DE RESUMO */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-blue-500 flex items-center gap-3">
           <PawPrint className="text-blue-500" size={28} />
           <div>
@@ -99,13 +90,6 @@ export default function LixeiraRebanho() {
           <div>
             <p className="text-sm text-gray-500 font-medium">Pastos na Lixeira</p>
             <p className="text-2xl font-bold text-gray-800">{pastosDeletados.length}</p>
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border-l-4 border-amber-500 flex items-center gap-3">
-          <Package className="text-amber-500" size={28} />
-          <div>
-            <p className="text-sm text-gray-500 font-medium">Insumos na Lixeira</p>
-            <p className="text-2xl font-bold text-gray-800">{insumosDeletados.length}</p>
           </div>
         </div>
       </div>
@@ -127,14 +111,6 @@ export default function LixeiraRebanho() {
           }`}
         >
           Pastos ({pastosDeletados.length})
-        </button>
-        <button
-          onClick={() => setAbaAtiva('insumos')}
-          className={`px-6 py-2 text-sm font-bold rounded-md transition-all ${
-            abaAtiva === 'insumos' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Insumos ({insumosDeletados.length})
         </button>
       </div>
 
@@ -231,32 +207,14 @@ export default function LixeiraRebanho() {
               </div>
             )}
 
-            {/* ABA INSUMOS (VISUAL POR ENQUANTO) */}
-            {abaAtiva === 'insumos' && (
-              <div>
-                <div className="text-center py-10">
-                  <Package size={48} className="mx-auto text-gray-300 mb-4" />
-                  <p className="text-gray-400 italic">Nenhum insumo na lixeira.</p>
-                  <p className="text-xs text-gray-400 mt-2">
-                    (Módulo de insumos será integrado em breve.)
-                  </p>
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>
 
-      {/* AVISO SOBRE LIMPEZA AUTOMÁTICA */}
-      <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
-        <div className="flex items-center gap-3">
-          <AlertTriangle className="text-yellow-600" size={24} />
-          <div>
-            <p className="font-bold text-yellow-800">Atenção!</p>
-            <p className="text-sm text-yellow-700">Itens na lixeira há mais de 90 dias são removidos permanentemente do sistema.</p>
-          </div>
-        </div>
-      </div>
+      {/* RETENÇÃO */}
+      <p className="text-sm text-gray-500">
+        Os itens ficam na lixeira até serem restaurados. Nada é apagado automaticamente.
+      </p>
 
     </div>
   );

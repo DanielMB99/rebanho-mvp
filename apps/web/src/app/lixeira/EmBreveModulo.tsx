@@ -4,7 +4,7 @@
 // IMPORTAÇÕES
 // ==========================================
 import Link from 'next/link';
-import { ArrowLeft, Trash2, AlertTriangle, Construction } from 'lucide-react';
+import { ArrowLeft, Trash2, Construction } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 
 // ==========================================
@@ -63,16 +63,10 @@ export default function EmBreveModulo({
         </Link>
       </div>
 
-      {/* AVISO SOBRE LIMPEZA AUTOMÁTICA */}
-      <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded-r-lg">
-        <div className="flex items-center gap-3">
-          <AlertTriangle className="text-yellow-600" size={24} />
-          <div>
-            <p className="font-bold text-yellow-800">Atenção!</p>
-            <p className="text-sm text-yellow-700">Itens na lixeira há mais de 90 dias são removidos permanentemente do sistema.</p>
-          </div>
-        </div>
-      </div>
+      {/* RETENÇÃO */}
+      <p className="text-sm text-gray-500">
+        Os itens ficam na lixeira até serem restaurados. Nada é apagado automaticamente.
+      </p>
 
     </div>
   );

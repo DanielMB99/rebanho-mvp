@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { API_URL } from '@/utils/api';
 
 export default function BotaoExcluir({ id, tipo, nome }: { id: string, tipo: string, nome: string }) {
   const router = useRouter();
@@ -10,7 +11,7 @@ export default function BotaoExcluir({ id, tipo, nome }: { id: string, tipo: str
     if (!confirm(`Tem certeza que deseja mover "${nome}" para a lixeira?`)) return;
     
     // Chama a rota DELETE da API
-    const res = await fetch(`http://127.0.0.1:3333/api/${tipo}/${id}`, { 
+    const res = await fetch(`${API_URL}/api/${tipo}/${id}`, { 
       method: 'DELETE' 
     });
 

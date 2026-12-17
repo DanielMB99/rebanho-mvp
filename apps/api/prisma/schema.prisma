@@ -10,52 +10,21 @@ datasource db {
 }
 
 // ==========================================
-// ENUMS
+// TABELAS PRINCIPAIS (ESPÉCIES, RAÇAS, CATEGORIAS)
 // ==========================================
-enum ModuloInsumo {
-  REBANHO
-  PLANTACAO
-  MAQUINARIO
-  FAZENDA
-}
 
-enum DestinoTipo {
-  ANIMAL
-  PASTO
-  LOTE
-  PLANTACAO
-  MAQUINARIO
-  FUNCIONARIO
-  SETOR
-  FAZENDA
-}
 
-enum RateioTipo {
-  IGUAL
-  POR_PESO
-  POR_CONSUMO
-  MANUAL
-}
-
-enum TipoReceita {
-  VENDA_ANIMAL
-  PRODUCAO
-  SERVICO
-  OUTROS
-}
-
-// ==========================================
-// ESPÉCIES, RAÇAS, CATEGORIAS
-// ==========================================
+// Tabela que armazena as Abas (Bovinos, Suínos, Ovinos, etc)
 model Especie {
   id               String      @id
   nome             String      @unique
   icone            String?
-  unidadePeso      String      @default("KG")
-  unidadeArea      String      @default("HECTARE")
-  ordem            Int         @default(0)
-  valorPorKg       Float?
+  ordem            Int         @default(0)   // <-- NOVO: ordem de exibição (abas e cards)
   formularioConfig Json?
+  registroPadrao   String      @default("INDIVIDUAL") // INDIVIDUAL, GRUPO ou COLMEIA
+  unidadePeso      String?     // KG ou ARROBA; vazio = a unidade geral de Configurações
+  unidadeArea      String?     // HECTARE, KM2 ou M2; vazio = a unidade geral
+  valorPorKg       Decimal?    @db.Decimal(14, 2)
   createdAt        DateTime    @default(now())
   deletado         Boolean     @default(false)
   deletadoEm       DateTime?
@@ -65,397 +34,490 @@ model Especie {
   categorias       Categoria[]
   pastos           Pasto[]     @relation("PastoEspecies")
   lotes            Lote[]
+  ciclos           Ciclo[]
+  cadeias          Cadeia[]
 }
 
+// Tabela de Raças (Vinculada a uma Espécie)
 model Raca {
-  id         String    @id
-  nome       String
-  especieId  String
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
+  id        String   @id
+  nome      String
+  especieId String
+  createdAt DateTime @default(now())
+
+  deletado  Boolean  @default(false)
   deletadoEm DateTime?
 
-  especie    Especie   @relation(fields: [especieId], references: [id])
-  animais    Animal[]
+  especie   Especie  @relation(fields: [especieId], references: [id])
+  animais   Animal[]
 
   @@unique([nome, especieId])
 }
 
+// Tabela de Categorias Zootécnicas (Vinculada a uma Espécie)
 model Categoria {
-  id         String    @id
+  id         String   @id
   nome       String
   especieId  String
-  valorPorKg Float?
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
+  valorPorKg Decimal? @db.Decimal(14, 2) // vazio = o valor da espécie
+  createdAt DateTime @default(now())
+
+  deletado  Boolean  @default(false)
   deletadoEm DateTime?
 
-  especie    Especie   @relation(fields: [especieId], references: [id])
-  animais    Animal[]
+  especie   Especie  @relation(fields: [especieId], references: [id])
+  animais   Animal[]
 
   @@unique([nome, especieId])
 }
 
 // ==========================================
-// PASTOS
+// GESTÃO DE ÁREAS (PASTOS)
 // ==========================================
 model Pasto {
-  id         String    @id
-  nome       String    @unique
-  hectares   Float
-  tipo       String    @default("MONOCULTURA")
-  finalidade String    @default("EM PRODUCAO")
-  situacao   String    @default("EM USO")
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
-
-  especies   Especie[] @relation("PastoEspecies")
-  animais    Animal[]
-  lotes      Lote[]
-}
-
-// ==========================================
-// LOTES
-// ==========================================
-model Lote {
-  id          String    @id @default(cuid())
-  nome        String
-  especieId   String?
-  pastoId     String?
-  situacao    String    @default("ATIVO")
-  status      String    @default("ATIVO")
-  observacoes String?
+  id          String    @id
+  nome        String    @unique
+  hectares    Float
+  tipo        String    @default("MONOCULTURA") // MONOCULTURA ou MULTICULTURA
+  finalidade  String    @default("EM PRODUCAO") // EM PRODUÇÃO, QUARENTENA, TRATAMENTO, ISOLAMENTO
+  situacao    String    @default("EM USO")      // EM USO, EM DESCANSO, EM REFORMA, ALUGADO, BLOQUEADO
+  status      String    @default("ATIVO")       // ATIVO, INATIVO, BLOQUEADO
   createdAt   DateTime  @default(now())
+
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
 
-  especie     Especie?  @relation(fields: [especieId], references: [id])
-  pasto       Pasto?    @relation(fields: [pastoId], references: [id])
+  especies    Especie[] @relation("PastoEspecies")
   animais     Animal[]
 }
 
 // ==========================================
-// CICLOS
-// ==========================================
-model Ciclo {
-  id          String    @id @default(cuid())
-  nome        String
-  dataInicio  DateTime  @default(now())
-  dataFim     DateTime?
-  status      String    @default("ABERTO")
-  observacoes String?
-  createdAt   DateTime  @default(now())
-  deletado    Boolean   @default(false)
-  deletadoEm  DateTime?
-
-  animais     Animal[]
-}
-
-// ==========================================
-// ANIMAIS
+// GESTÃO DE ANIMAIS (REBANHO)
 // ==========================================
 model Animal {
-  id                String    @id @default(cuid())
-  identificacao     String    @unique
-  nome              String?
-  sexo              String?
-  peso              Float?
+  id               String    @id @default(cuid())
+  identificacao    String    @unique
+  nome             String?
+  sexo             String?
+  peso             Float?
   dataUltimaPesagem DateTime?
-  createdAt         DateTime  @default(now())
-  deletado          Boolean   @default(false)
-  deletadoEm        DateTime?
+  createdAt        DateTime  @default(now())
 
-  dataNascimento    DateTime?
-  origem            String?
-  origemVendedor    String?
-  sisbov            String?   @unique
-  paiBrinco         String?
-  maeBrinco         String?
-  fotoUrl           String?
+  deletado         Boolean   @default(false)
+  deletadoEm       DateTime?
 
-  dadosExtras       Json?
-  situacao          String    @default("SAUDÁVEL")
-  status            String    @default("ATIVO")
+  dataNascimento   DateTime?
+  origem           String?
+  origemVendedor   String?
+  sisbov           String?   @unique
+  paiBrinco        String?
+  maeBrinco        String?
+  fotoUrl          String?
 
-  valorAgregado       Float?
+  // INDIVIDUAL: um animal identificado. GRUPO: várias cabeças (galpão, tanque)
+  // em um só registro, e "peso" é o peso médio por cabeça. COLMEIA: uma colônia
+  // de abelhas, com rainha e revisões; quantidade é sempre 1.
+  registro         String    @default("INDIVIDUAL")
+  quantidade       Int       @default(1)
+
+  // Compra (valor total pago pelo registro). Vazio para nascido na fazenda.
+  dataCompra       DateTime? @db.Date
+  valorCompra      Decimal?  @db.Decimal(14, 2)
+
+  // Ajuste manual sobre peso × valor por kg (ex.: genética)
+  valorAgregado       Decimal? @db.Decimal(14, 2)
   motivoValorAgregado String?
 
-  especieId         String
-  especie           Especie   @relation(fields: [especieId], references: [id])
+  // NOVO: campos personalizados do formularioConfig (custom_*)
+  dadosExtras      Json?
 
-  racaId            String?
-  raca              Raca?     @relation(fields: [racaId], references: [id])
+  situacao         String    @default("SAUDÁVEL")
+  status           String    @default("ATIVO")
 
-  categoriaId       String?
-  categoria         Categoria? @relation(fields: [categoriaId], references: [id])
+  especieId        String
+  especie          Especie   @relation(fields: [especieId], references: [id])
 
-  pastoId           String?
-  pasto             Pasto?    @relation(fields: [pastoId], references: [id])
+  racaId           String?
+  raca             Raca?     @relation(fields: [racaId], references: [id])
 
-  loteId            String?
-  lote              Lote?     @relation(fields: [loteId], references: [id])
+  categoriaId      String?
+  categoria        Categoria? @relation(fields: [categoriaId], references: [id])
 
-  cicloId           String?
-  ciclo             Ciclo?    @relation(fields: [cicloId], references: [id])
+  pastoId          String?
+  pasto            Pasto?    @relation(fields: [pastoId], references: [id])
 
-  pesagens          Pesagem[]
-  producoes         Producao[]
-  receitas          Receita[]
+  loteId           String?
+  lote             Lote?     @relation(fields: [loteId], references: [id])
+
+  cicloId          String?
+  ciclo            Ciclo?    @relation(fields: [cicloId], references: [id])
+
+  pesagens         Pesagem[]
+  parcelasCusto    ParcelaCusto[]
+  rainhas          Rainha[]
+  revisoes         RevisaoColmeia[]
 }
 
-// ==========================================
-// PESAGENS
-// ==========================================
+// Rainhas que a colmeia já teve. A atual é a que está com "fim" vazio; a API
+// garante que haja no máximo uma.
+model Rainha {
+  id          String    @id @default(cuid())
+  animalId    String
+  animal      Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  inicio      DateTime  @db.Date // quando assumiu a colmeia
+  nascimento  DateTime? @db.Date
+  origem      String    // NATURAL, CRIADA ou COMPRADA
+  marcacao    String?   // cor da marca
+  observacao  String?
+  fim         DateTime? @db.Date
+  motivoFim   String?   // MORTE, SUBSTITUICAO, ENXAMEACAO ou PERDIDA
+  createdAt   DateTime  @default(now())
+
+  @@index([animalId])
+}
+
+// Revisão da colmeia: saúde da rainha e da colônia no dia. Uma por dia.
+model RevisaoColmeia {
+  id             String    @id @default(cuid())
+  animalId       String
+  animal         Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  data           DateTime  @db.Date
+  rainha         String    // VISTA, SO_POSTURA ou NAO_ENCONTRADA
+  saudeRainha    String?   // SAUDAVEL, VELHA, FERIDA ou DOENTE; vazio = não avaliada
+  postura        String    // BOA, IRREGULAR ou AUSENTE
+  saudeColmeia   String    // SAUDAVEL, ATENCAO ou DOENTE
+  forca          String    // FRACA, MEDIA ou FORTE
+  reservas       String    // BAIXA ou ADEQUADA
+  problemas      String[]
+  tratamento     String?
+  observacao     String?
+  proximaRevisao DateTime? @db.Date
+  createdAt      DateTime  @default(now())
+
+  @@unique([animalId, data])
+}
+
+// Histórico de peso. Animal.peso e Animal.dataUltimaPesagem repetem a mais recente.
 model Pesagem {
   id          String    @id @default(cuid())
   animalId    String
+  animal      Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  data        DateTime  @db.Date
   peso        Float
-  dataPesagem DateTime  @default(now())
-  observacoes String?
+  observacao  String?
   createdAt   DateTime  @default(now())
+
+  @@unique([animalId, data])
+}
+
+// Agrupamento de manejo. Um animal está em no máximo um lote por vez.
+model Lote {
+  id          String    @id @default(cuid())
+  nome        String
+  descricao   String?
+  especieId   String
+  especie     Especie   @relation(fields: [especieId], references: [id])
+  inicio      DateTime  @db.Date
+  fim         DateTime? @db.Date // preenchido = encerrado
+  createdAt   DateTime  @default(now())
+
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
 
-  animal      Animal    @relation(fields: [animalId], references: [id])
+  animais     Animal[]
+}
 
-  @@index([animalId, dataPesagem])
+// Ciclo de produção (engorda, lactação, postura...). Um por animal de cada vez.
+model Ciclo {
+  id          String    @id @default(cuid())
+  nome        String
+  descricao   String?
+  especieId   String
+  especie     Especie   @relation(fields: [especieId], references: [id])
+  inicio      DateTime  @db.Date
+  fim         DateTime? @db.Date // preenchido = encerrado
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  animais     Animal[]
 }
 
 // ==========================================
-// INSUMOS — CATÁLOGO MASTER
+// CUSTOS: CADEIAS, DESPESAS E RATEIO
+// ==========================================
+
+// Produto do negócio (boi gordo, leite, soja) e o que pode entrar no custo dele.
+// Com espécie, o custo chega a cada animal; sem espécie é lavoura.
+model Cadeia {
+  id          String    @id @default(cuid())
+  nome        String
+  especieId   String?
+  especie     Especie?  @relation(fields: [especieId], references: [id])
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  itens       ItemCadeia[]   @relation("ItensDaCadeia")
+  abastece    ItemCadeia[]   @relation("OrigemDoItem")
+  parcelas    ParcelaCusto[]
+}
+
+model ItemCadeia {
+  id             String    @id @default(cuid())
+  cadeiaId       String
+  cadeia         Cadeia    @relation("ItensDaCadeia", fields: [cadeiaId], references: [id])
+  nome           String
+  classe         String    @default("INSUMO") // INSUMO, PRODUCAO_PROPRIA, MAO_DE_OBRA, MAQUINA, SERVICO
+  rateioPadrao   String    @default("IGUAL")  // IGUAL, POR_PESO, POR_CONSUMO, MANUAL
+
+  // Só em PRODUCAO_PROPRIA: cadeia que produz este item (ex.: silagem)
+  cadeiaOrigemId String?
+  cadeiaOrigem   Cadeia?   @relation("OrigemDoItem", fields: [cadeiaOrigemId], references: [id])
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
+
+  parcelas       ParcelaCusto[]
+}
+
+// A soma das parcelas é sempre igual a "valor"
+model Despesa {
+  id          String    @id @default(cuid())
+  descricao   String
+  data        DateTime  @db.Date
+  valor       Decimal   @db.Decimal(14, 2)
+  origem      String    @default("MANUAL") // MANUAL, INSUMO ou PAGAMENTO
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  parcelas    ParcelaCusto[]
+  aplicacao   AplicacaoInsumo?
+  pagamento   PagamentoFuncionario?
+
+  @@index([data])
+}
+
+// Sem cadeia = gasto geral da fazenda. Com cadeia e sem animal = lavoura.
+model ParcelaCusto {
+  id          String      @id @default(cuid())
+  despesaId   String
+  despesa     Despesa     @relation(fields: [despesaId], references: [id], onDelete: Cascade)
+  cadeiaId    String?
+  cadeia      Cadeia?     @relation(fields: [cadeiaId], references: [id], onDelete: Restrict)
+  itemId      String?
+  item        ItemCadeia? @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  animalId    String?
+  animal      Animal?     @relation(fields: [animalId], references: [id], onDelete: Restrict)
+  rateio      String?
+  valor       Decimal     @db.Decimal(14, 2)
+
+  @@index([despesaId])
+  @@index([cadeiaId])
+  @@index([animalId])
+}
+
+// ==========================================
+// INSUMOS E ESTOQUE
+// A compra aumenta o estoque; só a aplicação vira custo, pela despesa gerada.
 // ==========================================
 model Insumo {
-  id            String       @id @default(cuid())
-  nome          String
-  modulo        ModuloInsumo
-  categoria     String
-  unidade       String
-  estoqueAtual  Float        @default(0)
-  estoqueMinimo Float        @default(0)
-  custoUnitario Float        @default(0)
-  fornecedor    String?
-  validade      DateTime?
-  dadosExtras   Json?
-  observacoes   String?
-  deletado      Boolean      @default(false)
-  deletadoEm    DateTime?
-  criadoEm      DateTime     @default(now())
-  atualizadoEm  DateTime     @updatedAt
+  id              String    @id @default(cuid())
+  nome            String
+  modulo          String    // REBANHO, PLANTACAO, MAQUINARIO ou FAZENDA
+  categoria       String
+  unidade         String
+  fornecedor      String?
+  estoqueMinimo   Decimal   @default(0) @db.Decimal(14, 3)
+  quantidade      Decimal   @default(0) @db.Decimal(14, 3) // saldo
+  valorEstoque    Decimal   @default(0) @db.Decimal(14, 2) // saldo em reais
+  createdAt       DateTime  @default(now())
 
-  aplicacoes    AplicacaoInsumo[]
+  deletado        Boolean   @default(false)
+  deletadoEm      DateTime?
 
-  @@index([modulo, categoria])
-  @@index([deletado])
+  entradas        EntradaEstoque[]
+  aplicacoes      AplicacaoInsumo[]
 }
 
-// ==========================================
-// APLICAÇÃO / CONSUMO DE INSUMO
-// A ligação com o destino é por destinoTipo + destinoId (polimórfica).
-// Não há relação Prisma para Plantacao/Maquinario/Funcionario/Setor/Fazenda.
-// ==========================================
-model AplicacaoInsumo {
-  id            String       @id @default(cuid())
-  insumoId      String
-  modulo        ModuloInsumo
-  quantidade    Float
-  custoTotal    Float
-  dataAplicacao DateTime     @default(now())
+model EntradaEstoque {
+  id          String    @id @default(cuid())
+  insumoId    String
+  insumo      Insumo    @relation(fields: [insumoId], references: [id], onDelete: Restrict)
+  data        DateTime  @db.Date
+  quantidade  Decimal   @db.Decimal(14, 3)
+  valor       Decimal   @db.Decimal(14, 2) // total da compra
+  fornecedor  String?
+  loteProduto String?
+  validade    DateTime? @db.Date
+  createdAt   DateTime  @default(now())
 
-  destinoTipo   DestinoTipo
-  destinoId     String
-
-  rateio        RateioTipo   @default(IGUAL)
-  rateioManual  Json?
-
-  dadosExtras   Json?
-  observacoes   String?
-  deletado      Boolean      @default(false)
-  deletadoEm    DateTime?
-  criadoEm      DateTime     @default(now())
-
-  insumo        Insumo       @relation(fields: [insumoId], references: [id])
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
 
   @@index([insumoId])
-  @@index([destinoTipo, destinoId])
-  @@index([dataAplicacao])
 }
 
-// ==========================================
-// PRODUÇÃO
-// ==========================================
-model Producao {
-  id            String    @id @default(cuid())
-  produto       String
-  unidade       String
-  quantidade    Float
-  valorUnitario Float
-  valorTotal    Float
-  dataProducao  DateTime  @default(now())
-  animalId      String
-  observacoes   String?
-  deletado      Boolean   @default(false)
-  deletadoEm    DateTime?
-  criadoEm      DateTime  @default(now())
+model AplicacaoInsumo {
+  id          String    @id @default(cuid())
+  insumoId    String
+  insumo      Insumo    @relation(fields: [insumoId], references: [id], onDelete: Restrict)
+  data        DateTime  @db.Date
+  quantidade  Decimal   @db.Decimal(14, 3)
+  custo       Decimal   @db.Decimal(14, 2)
+  despesaId   String    @unique
+  despesa     Despesa   @relation(fields: [despesaId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
 
-  animal        Animal    @relation(fields: [animalId], references: [id])
-  receitas      Receita[]
-
-  @@index([animalId])
-  @@index([dataProducao])
-}
-
-// ==========================================
-// RECEITA
-// ==========================================
-model Receita {
-  id          String       @id @default(cuid())
-  tipo        TipoReceita
-  descricao   String
-  valor       Float
-  dataReceita DateTime     @default(now())
-  animalId    String?
-  producaoId  String?
-  observacoes String?
-  deletado    Boolean      @default(false)
+  deletado    Boolean   @default(false)
   deletadoEm  DateTime?
-  criadoEm    DateTime     @default(now())
 
-  animal      Animal?      @relation(fields: [animalId], references: [id])
-  producao    Producao?    @relation(fields: [producaoId], references: [id])
-
-  @@index([animalId])
-  @@index([dataReceita])
+  @@index([insumoId])
 }
 
 // ==========================================
-// PLANTACAO
+// MÓDULO DE PLANTAÇÃO & SAFRAS
 // ==========================================
 model Plantacao {
-  id         String    @id @default(cuid())
-  nome       String    @unique
-  cultura    String?
-  areaHa     Float?
-  situacao   String    @default("EM PRODUÇÃO")
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
+  id          String    @id @default(cuid())
+  nome        String    @unique
+  cultura     String?
+  areaHa      Float?
+  situacao    String    @default("EM PRODUÇÃO")
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
 }
 
 // ==========================================
-// MAQUINARIO
+// MÓDULO DE MAQUINÁRIO
 // ==========================================
 model Maquinario {
-  id         String    @id @default(cuid())
-  nome       String
-  tipo       String?
-  marca      String?
-  modelo     String?
-  ano        Int?
-  valor      Float?
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
+  id          String    @id @default(cuid())
+  nome        String
+  tipo        String?
+  marca       String?
+  modelo      String?
+  ano         Int?
+  valor       Decimal?  @db.Decimal(14, 2)
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
 }
 
 // ==========================================
-// FUNCIONÁRIOS
-// ==========================================
-model Funcionario {
-  id         String    @id @default(cuid())
-  nome       String
-  cargo      String?
-  cpf        String?   @unique
-  telefone   String?
-  salario    Float?
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
-
-  pagamentos PagamentoFuncionario[]
-}
-
-// ==========================================
-// PAGAMENTO DE FUNCIONÁRIO
-// ==========================================
-model PagamentoFuncionario {
-  id            String       @id @default(cuid())
-  funcionarioId String
-  competencia   String
-  salario       Float
-  encargos      Float        @default(0)
-  beneficios    Float        @default(0)
-  outros        Float        @default(0)
-  valorTotal    Float
-  dataPagamento DateTime     @default(now())
-  destinoTipo   DestinoTipo  @default(SETOR)
-  destinoId     String       @default("FAZENDA")
-  rateio        RateioTipo   @default(IGUAL)
-  rateioManual  Json?
-  observacoes   String?
-  deletado      Boolean      @default(false)
-  deletadoEm    DateTime?
-  criadoEm      DateTime     @default(now())
-
-  funcionario   Funcionario  @relation(fields: [funcionarioId], references: [id])
-
-  @@index([funcionarioId])
-  @@index([competencia])
-}
-
-// ==========================================
-// LANÇAMENTO FINANCEIRO (avulsos)
+// MÓDULO FINANCEIRO
 // ==========================================
 model LancamentoFinanceiro {
-  id         String    @id @default(cuid())
-  descricao  String
-  tipo       String
-  categoria  String?
-  valor      Float
-  data       DateTime  @default(now())
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
+  id          String    @id @default(cuid())
+  descricao   String
+  tipo        String
+  categoria   String?
+  valor       Decimal   @db.Decimal(14, 2)
+  data        DateTime  @default(now())
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
 }
 
 // ==========================================
-// FAZENDA
+// MÓDULO DE FUNCIONÁRIOS
+// ==========================================
+model Funcionario {
+  id          String    @id @default(cuid())
+  nome        String
+  cargo       String?
+  cpf         String?   @unique
+  telefone    String?
+  salario     Decimal?  @db.Decimal(14, 2)
+  status      String    @default("ATIVO")
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  pagamentos  PagamentoFuncionario[]
+}
+
+// Custo do mês de um funcionário. Há no máximo um não excluído por competência.
+model PagamentoFuncionario {
+  id            String      @id @default(cuid())
+  funcionarioId String
+  funcionario   Funcionario @relation(fields: [funcionarioId], references: [id], onDelete: Restrict)
+  competencia   DateTime    @db.Date // primeiro dia do mês
+  salario       Decimal     @default(0) @db.Decimal(14, 2)
+  encargos      Decimal     @default(0) @db.Decimal(14, 2)
+  beneficios    Decimal     @default(0) @db.Decimal(14, 2)
+  outros        Decimal     @default(0) @db.Decimal(14, 2)
+  total         Decimal     @db.Decimal(14, 2)
+  despesaId     String      @unique
+  despesa       Despesa     @relation(fields: [despesaId], references: [id], onDelete: Restrict)
+  createdAt     DateTime    @default(now())
+
+  deletado      Boolean     @default(false)
+  deletadoEm    DateTime?
+
+  @@index([funcionarioId, competencia])
+}
+
+// ==========================================
+// FAZENDA (dados da propriedade)
 // ==========================================
 model Fazenda {
-  id                String    @id @default(cuid())
-  nome              String
-  cidade            String?
-  estado            String?
-  telefone          String?
-  email             String?
-  cnpj              String?   @unique
+  id             String    @id @default(cuid())
+  nome           String
+  cidade         String?
+  estado         String?
+  telefone       String?
+  email          String?
+  cnpj           String?   @unique
   inscricaoEstadual String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  deletado          Boolean   @default(false)
-  deletadoEm        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
 }
 
 // ==========================================
-// USUÁRIOS
+// USUÁRIOS (acesso ao sistema)
 // ==========================================
 model Usuario {
-  id         String    @id @default(cuid())
-  nome       String
-  cpf        String?   @unique
-  email      String?   @unique
-  senhaHash  String?
-  telefone   String?
-  cargo      String?
-  papel      String    @default("OPERADOR")
-  status     String    @default("ATIVO")
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  deletado   Boolean   @default(false)
-  deletadoEm DateTime?
+  id             String    @id @default(cuid())
+  nome           String
+  cpf            String?   @unique
+  email          String?    @unique
+  senhaHash      String?
+  telefone       String?
+  cargo          String?
+  papel          String    @default("OPERADOR")
+  status         String    @default("ATIVO")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deletado       Boolean   @default(false)
+  deletadoEm     DateTime?
+
+  sessoes        Sessao[]
+}
+
+// Sessão de login. Guarda só o hash do token que está no cookie.
+model Sessao {
+  tokenHash String   @id
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiraEm  DateTime
+
+  @@index([usuarioId])
 }

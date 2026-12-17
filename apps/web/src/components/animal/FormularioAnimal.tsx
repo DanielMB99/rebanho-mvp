@@ -7,31 +7,17 @@ import { useMemo, useState } from 'react';
 import { AlertCircle, Save } from 'lucide-react';
 import CampoDinamico, { CampoConfig } from './CampoDinamico';
 import CamposEspeciais from './CamposEspeciais';
+import SecaoManejo from './SecaoManejo';
+import SecaoRegistro from './SecaoRegistro';
 import { camposFixosFallback } from './camposFixos';
 import {
   ROTULOS_SEM_PASTO_PADRAO,
   pastoCompativelComSituacao,
   valoresIniciais,
 } from './formularioHelpers';
+import { API_URL } from '@/utils/api';
+import { pesoParaKg, rotuloPeso } from '@/utils/unidades';
 import { useUnidades } from '../../contexts/UnidadesContext';
-import {
-  pesoParaKg,
-  pesoSegundoUnidade,
-  labelUnidadePeso,
-} from '../../app/rebanho/[especie]/[id]/helpersAnimal';
-
-// ==========================================
-// OPÇÕES PADRÃO DE SITUAÇÃO DO ANIMAL
-// (usadas quando o formularioConfig não trouxer opcoes para o campo situacao)
-// ==========================================
-const OPCOES_SITUACAO_PADRAO = [
-  { valor: 'SAUDÁVEL', label: 'SAUDÁVEL' },
-  { valor: 'EM TRATAMENTO', label: 'EM TRATAMENTO' },
-  { valor: 'EM QUARENTENA', label: 'EM QUARENTENA' },
-  { valor: 'VENDIDO', label: 'VENDIDO' },
-  { valor: 'MORTO', label: 'MORTO' },
-  { valor: 'TRANSFERIDO', label: 'TRANSFERIDO' },
-];
 
 // ==========================================
 // TIPOS
@@ -45,14 +31,41 @@ type FormularioAnimalProps = {
   pastos: any[];
   formularioConfig?: any | null;
   animalInicial?: any | null;
-  unidadePeso?: string | null;
+  registroPadrao?: string;
+  unidadePeso?: string | null; // da espécie; vazio segue a unidade geral
   unidadeArea?: string | null;
-  onSucesso: () => void;
+  onSucesso: (animal: any) => void;
   onCancelar?: () => void;
 };
 
 // Campos que têm render especial (selects customizados)
 const CAMPOS_ESPECIAIS = new Set(['racaId', 'categoriaId', 'pastoId']);
+
+// Grupo e colmeia não têm apelido, sexo nem pais
+const CAMPOS_SO_DE_ANIMAL = new Set(['nome', 'sexo', 'paiBrinco', 'maeBrinco', 'sisbov']);
+
+// Colmeia também não tem idade própria, e a rainha tem painel na página dela
+const CAMPOS_FORA_DA_COLMEIA = new Set(['dataNascimento', 'custom_rainha']);
+
+// Na edição o peso vem do histórico de pesagens, na tela do animal
+const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
+
+// Configurações salvas podem trazer um campo fixo de seleção sem as opções
+// (ex.: situação). Nesse caso usa as do formulário padrão.
+function comOpcoes(campo: CampoConfig): CampoConfig {
+  if (campo.tipo !== 'selecao' || campo.opcoes?.length) return campo;
+  const padrao = camposFixosFallback.secoes
+    .flatMap((s) => s.campos as CampoConfig[])
+    .find((c) => c.id === campo.id);
+  return padrao?.opcoes?.length ? { ...campo, opcoes: padrao.opcoes } : campo;
+}
+
+// "Peso (kg)" vira "Peso (@)" quando a unidade é arroba
+function comUnidade(campo: CampoConfig, unidade: string): CampoConfig {
+  if (unidade !== 'ARROBA') return campo;
+  const nome = (campo.label || 'Peso').replace(/\s*\(kg\)/i, '');
+  return { ...campo, label: `${nome} (${rotuloPeso(unidade)})`, placeholder: 'EX: 18.5', validacao: { min: 0, passo: 0.01 } };
+}
 
 // ==========================================
 // COMPONENTE
@@ -66,17 +79,16 @@ export default function FormularioAnimal({
   pastos,
   formularioConfig,
   animalInicial,
+  registroPadrao,
   unidadePeso,
   unidadeArea,
   onSucesso,
   onCancelar,
 }: FormularioAnimalProps) {
-  const { formatarAreaEspecie } = useUnidades();
-  const unidadeLabel = labelUnidadePeso(unidadePeso);
+  const { unidadePeso: unidadeGeral } = useUnidades();
+  const unidadeDoPeso = unidadePeso || unidadeGeral;
 
-  // ==========================================
-  // CONFIG (usa o da espécie ou o fallback)
-  // ==========================================
+  // Usa o config da espécie se tiver seções/campos; senão, fallback
   const config = useMemo(() => {
     const temConfigValido =
       formularioConfig &&
@@ -88,59 +100,41 @@ export default function FormularioAnimal({
     return temConfigValido ? formularioConfig : camposFixosFallback;
   }, [formularioConfig]);
 
-  // ==========================================
-  // SEÇÕES E CAMPOS ORDENADOS
-  // + garante opções padrão no campo situacao
-  // ==========================================
+  // Seções e campos ordenados
   const secoesOrdenadas = useMemo(() => {
     const secoes = [...(config.secoes || [])];
     secoes.sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0));
-
     for (const s of secoes) {
-      s.campos = (s.campos || []).map((campo: any) => {
-        // Se for o campo situação e não vier com opções, injeta as padrão
-        if (campo.id === 'situacao') {
-          const temOpcoes = Array.isArray(campo.opcoes) && campo.opcoes.length > 0;
-          return {
-            ...campo,
-            opcoes: temOpcoes ? campo.opcoes : OPCOES_SITUACAO_PADRAO,
-          };
-        }
-        return campo;
-      });
-
       (s.campos || []).sort((a: any, b: any) => (a.ordem || 0) - (b.ordem || 0));
     }
-
     return secoes;
   }, [config]);
 
-  // ==========================================
-  // RÓTULO "SEM PASTO" DA ESPÉCIE
-  // ==========================================
+  // Rótulo "sem pasto" da espécie (config ou fallback)
   const rotuloSemPasto = useMemo(() => {
     const r = formularioConfig?.rotuloSemPasto;
     if (r && String(r).trim().length > 0) return String(r).trim();
     return ROTULOS_SEM_PASTO_PADRAO[especieNome] || 'SEM PASTO';
   }, [formularioConfig, especieNome]);
 
-  // ==========================================
-  // VALORES INICIAIS (edição converte peso p/ unidade da espécie)
-  // ==========================================
-  const [valores, setValores] = useState<Record<string, any>>(() => {
-    const base = valoresIniciais(animalInicial, config);
-    if (base['peso'] !== undefined && base['peso'] !== null && base['peso'] !== '') {
-      base['peso'] = pesoSegundoUnidade(Number(base['peso']), unidadePeso);
-    }
-    return base;
-  });
-
+  const [valores, setValores] = useState<Record<string, any>>(() =>
+    valoresIniciais(animalInicial, config, registroPadrao)
+  );
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  // ==========================================
-  // PASTOS COMPATÍVEIS COM A SITUAÇÃO
-  // ==========================================
+  const ehColmeia = valores['registro'] === 'COLMEIA';
+  const ehGrupo = valores['registro'] === 'GRUPO';
+  const unidade = ehColmeia ? 'a colmeia' : ehGrupo ? 'o grupo' : 'o animal';
+  const campoAparece = (c: any) =>
+    c.visivel !== false &&
+    !((ehColmeia || ehGrupo) && CAMPOS_SO_DE_ANIMAL.has(c.id)) &&
+    !(ehColmeia && CAMPOS_FORA_DA_COLMEIA.has(c.id)) && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
+
+  const configTemOrigem = secoesOrdenadas.some((s: any) =>
+    (s.campos || []).some((c: any) => c.id === 'origem' && campoAparece(c))
+  );
+
   const situacaoAtual = valores['situacao'] || 'SAUDÁVEL';
   const pastosCompativeis = useMemo(
     () => pastos.filter((p) => pastoCompativelComSituacao(p, situacaoAtual)),
@@ -149,9 +143,6 @@ export default function FormularioAnimal({
 
   const semPasto = !valores['pastoId'];
 
-  // ==========================================
-  // ATUALIZA VALOR (ao mudar situação, revalida pasto)
-  // ==========================================
   const setValor = (id: string, v: any) => {
     setValores((prev) => {
       const novo = { ...prev, [id]: v };
@@ -174,16 +165,13 @@ export default function FormularioAnimal({
     setErro('');
 
     if (semPasto) {
-      const ok = confirm(`O animal ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
+      const ok = confirm(`${unidade.charAt(0).toUpperCase()}${unidade.slice(1)} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
       if (!ok) return;
     }
 
     setSalvando(true);
 
     try {
-      // ------------------------------------------
-      // Monta dadosExtras com os custom_*
-      // ------------------------------------------
       const dadosExtras: Record<string, any> = {};
       for (const chave of Object.keys(valores)) {
         if (chave.startsWith('custom_')) {
@@ -191,44 +179,38 @@ export default function FormularioAnimal({
         }
       }
 
-      // ------------------------------------------
-      // Peso da unidade da espécie → kg (backend guarda em kg)
-      // ------------------------------------------
-      const pesoEmKg =
-        valores['peso'] !== '' && valores['peso'] !== null && valores['peso'] !== undefined
-          ? pesoParaKg(valores['peso'], unidadePeso)
-          : null;
-
-      // ------------------------------------------
-      // Payload
-      // ------------------------------------------
       const payload: Record<string, any> = {
         identificacao: String(valores['identificacao'] || '').replace(/\D/g, ''),
         nome: valores['nome'] || null,
-        sisbov: valores['sisbov'] || null,
-        dataNascimento: valores['dataNascimento'] || null,
+        sisbov: ehColmeia || ehGrupo ? null : valores['sisbov'] || null,
+        dataNascimento: ehColmeia ? null : valores['dataNascimento'] || null,
         sexo: valores['sexo'] || null,
         racaId: valores['racaId'] || null,
         categoriaId: valores['categoriaId'] || null,
         situacao: valores['situacao'] || 'SAUDÁVEL',
-        peso: pesoEmKg,
-        dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
+        ...(modo === 'cadastro' && {
+          peso: valores['peso'] !== '' ? pesoParaKg(valores['peso'], unidadeDoPeso) : null,
+          dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
+        }),
+        registro: valores['registro'],
+        quantidade: ehGrupo ? valores['quantidade'] : 1,
+        loteId: valores['loteId'] || null,
+        cicloId: valores['cicloId'] || null,
+        dataCompra: valores['dataCompra'] || null,
+        valorCompra: valores['valorCompra'] || null,
         pastoId: valores['pastoId'] || null,
         origem: valores['origem'] || null,
         origemVendedor: valores['origemVendedor'] || null,
-        paiBrinco: valores['paiBrinco'] || null,
-        maeBrinco: valores['maeBrinco'] || null,
+        paiBrinco: ehColmeia || ehGrupo ? null : valores['paiBrinco'] || null,
+        maeBrinco: ehColmeia || ehGrupo ? null : valores['maeBrinco'] || null,
         especieId,
         dadosExtras: Object.keys(dadosExtras).length > 0 ? dadosExtras : null,
       };
 
-      // ------------------------------------------
-      // URL / método
-      // ------------------------------------------
       const url =
         modo === 'cadastro'
-          ? 'http://127.0.0.1:3333/api/animais'
-          : `http://127.0.0.1:3333/api/animais/${animalInicial?.id}`;
+          ? `${API_URL}/api/animais`
+          : `${API_URL}/api/animais/${animalInicial?.id}`;
 
       const method = modo === 'cadastro' ? 'POST' : 'PUT';
 
@@ -243,7 +225,7 @@ export default function FormularioAnimal({
         throw new Error(data.error || 'Erro ao salvar.');
       }
 
-      onSucesso();
+      onSucesso(await res.json().catch(() => null));
     } catch (error: any) {
       setErro(error.message || 'Erro ao salvar.');
     } finally {
@@ -258,11 +240,10 @@ export default function FormularioAnimal({
     <div className="max-w-5xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-gray-200">
       <h1 className="text-2xl font-bold text-[#1b4332] mb-6 border-b pb-2">
         {modo === 'cadastro'
-          ? `Cadastro de ${especieNome} — Rebanho`
-          : `Editar ${especieNome} — Brinco ${animalInicial?.identificacao || ''}`}
+          ? ehColmeia ? 'Cadastro de colmeia' : ehGrupo ? `Cadastro de grupo — ${especieNome}` : `Cadastro de ${especieNome} — Rebanho`
+          : `Editar ${especieNome} — ${ehColmeia ? 'Colmeia' : ehGrupo ? 'Grupo' : 'Brinco'} ${animalInicial?.identificacao || ''}`}
       </h1>
 
-      {/* Mensagem de erro */}
       {erro && (
         <div className="bg-red-50 text-red-700 p-3 rounded-lg mb-4 text-sm font-medium border border-red-200 flex items-center gap-2">
           <AlertCircle size={18} /> {erro}
@@ -270,13 +251,14 @@ export default function FormularioAnimal({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Seções */}
+        {!ehColmeia && <SecaoRegistro valores={valores} setValor={setValor} />}
+
         {secoesOrdenadas.map((secao: any) => {
-          const camposVisiveis = (secao.campos || []).filter((c: any) => c.visivel !== false);
+          const camposVisiveis = (secao.campos || []).filter(campoAparece);
           if (camposVisiveis.length === 0) return null;
 
           return (
-            <div key={secao.id} className="pt-4 first:pt-0 border-t first:border-t-0">
+            <div key={secao.id} className="pt-4 first:pt-0 border-t border-gray-200 first:border-t-0">
               <h2 className="text-sm font-bold text-[#1b4332] mb-3 uppercase tracking-wider">
                 {secao.titulo}
               </h2>
@@ -284,12 +266,6 @@ export default function FormularioAnimal({
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {camposVisiveis.map((campo: CampoConfig) => {
                   const ehEspecial = CAMPOS_ESPECIAIS.has(campo.id);
-
-                  // Campo de peso: usa a unidade da espécie no label
-                  const campoAjustado =
-                    campo.id === 'peso'
-                      ? { ...campo, label: `${campo.label || 'Peso'} (${unidadeLabel})` }
-                      : campo;
 
                   if (ehEspecial) {
                     return (
@@ -302,6 +278,7 @@ export default function FormularioAnimal({
                         categorias={categorias}
                         pastosCompativeis={pastosCompativeis}
                         rotuloSemPasto={rotuloSemPasto}
+                        unidadeArea={unidadeArea}
                       />
                     );
                   }
@@ -309,7 +286,7 @@ export default function FormularioAnimal({
                   return (
                     <CampoDinamico
                       key={campo.id}
-                      campo={campoAjustado}
+                      campo={campo.id === 'peso' ? comUnidade(campo, unidadeDoPeso) : comOpcoes(campo)}
                       valor={valores[campo.id]}
                       onChange={(v) => setValor(campo.id, v)}
                     />
@@ -320,7 +297,14 @@ export default function FormularioAnimal({
           );
         })}
 
-        {/* Botões */}
+        <SecaoManejo
+          especieId={especieId}
+          valores={valores}
+          setValor={setValor}
+          mostrarOrigem={!configTemOrigem}
+          animalInicial={animalInicial}
+        />
+
         <div className="flex gap-4 pt-6 border-t mt-6">
           <button
             type="submit"

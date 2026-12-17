@@ -24,6 +24,7 @@ type CamposEspeciaisProps = {
 // ==========================================
 // COMPONENTE
 // Renderiza os campos especiais (raça, categoria, pasto)
+// Retorna null para os demais campos (para o CampoDinamico render padrão)
 // ==========================================
 export default function CamposEspeciais({
   campo,
@@ -36,7 +37,6 @@ export default function CamposEspeciais({
   unidadeArea,
 }: CamposEspeciaisProps) {
   const { formatarAreaEspecie } = useUnidades();
-
   const inputClass =
     'w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 bg-white focus:ring-2 focus:ring-[#2d6a4f] focus:outline-none';
   const labelClass = 'block text-xs font-semibold text-gray-600 uppercase mb-1';
@@ -44,9 +44,10 @@ export default function CamposEspeciais({
   if (campo.id === 'racaId') {
     return (
       <div>
-        <label className={labelClass}>{campo.label}</label>
+        <label className={labelClass}>{campo.label}{campo.obrigatorio && ' *'}</label>
         <select
           className={`${inputClass} uppercase`}
+          required={campo.obrigatorio}
           value={valores['racaId'] || ''}
           onChange={(e) => setValor('racaId', e.target.value)}
         >
@@ -102,7 +103,9 @@ export default function CamposEspeciais({
         {semPasto && (
           <div className="mt-2 flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
             <AlertTriangle size={14} className="mt-0.5" />
-            <span>O animal ficará {rotuloSemPasto}. Você poderá alocá-lo depois.</span>
+            <span>
+              Ficará {rotuloSemPasto}. A alocação pode ser feita depois.
+            </span>
           </div>
         )}
       </div>

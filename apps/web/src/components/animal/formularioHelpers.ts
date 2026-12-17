@@ -2,6 +2,8 @@
 // HELPERS DO FORMULÁRIO DE ANIMAL
 // ==========================================
 
+import { hojeLocal } from '@/utils/datas';
+
 // Fallback de rótulo "sem pasto" por espécie
 export const ROTULOS_SEM_PASTO_PADRAO: Record<string, string> = {
   BOVINO: 'SEM PASTO',
@@ -12,7 +14,7 @@ export const ROTULOS_SEM_PASTO_PADRAO: Record<string, string> = {
   BUBALINOS: 'SEM PASTO',
   AVES: 'SEM GALPÃO',
   PEIXES: 'SEM TANQUE',
-  ABELHAS: 'SEM COLMEIA',
+  ABELHAS: 'SEM APIÁRIO',
 };
 
 // Regra de compatibilidade pasto x situação
@@ -44,8 +46,12 @@ export function paraDataInput(valor: string | null | undefined): string {
 }
 
 // Valores iniciais do formulário (cadastro ou edição)
-export function valoresIniciais(animalInicial: any | null, config: any) {
-  const hoje = new Date().toISOString().split('T')[0];
+export function valoresIniciais(
+  animalInicial: any | null,
+  config: any,
+  registroPadrao = 'INDIVIDUAL'
+) {
+  const hoje = hojeLocal();
 
   if (animalInicial) {
     const base: Record<string, any> = {
@@ -64,6 +70,12 @@ export function valoresIniciais(animalInicial: any | null, config: any) {
       origemVendedor: animalInicial.origemVendedor || '',
       paiBrinco: animalInicial.paiBrinco || '',
       maeBrinco: animalInicial.maeBrinco || '',
+      registro: animalInicial.registro || 'INDIVIDUAL',
+      quantidade: animalInicial.quantidade ?? 1,
+      loteId: animalInicial.loteId || '',
+      cicloId: animalInicial.cicloId || '',
+      dataCompra: paraDataInput(animalInicial.dataCompra),
+      valorCompra: animalInicial.valorCompra ?? '',
     };
 
     const extras = animalInicial.dadosExtras || {};
@@ -92,6 +104,12 @@ export function valoresIniciais(animalInicial: any | null, config: any) {
     origemVendedor: '',
     paiBrinco: '',
     maeBrinco: '',
+    registro: registroPadrao,
+    quantidade: '', // preenchida só em grupo
+    loteId: '',
+    cicloId: '',
+    dataCompra: hoje,
+    valorCompra: '',
   };
 
   for (const secao of config?.secoes || []) {

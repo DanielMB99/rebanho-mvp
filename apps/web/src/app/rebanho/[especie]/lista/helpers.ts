@@ -15,7 +15,7 @@ export const ROTULOS_SEM_PASTO_PADRAO: Record<string, string> = {
   BUBALINOS: 'SEM PASTO',
   AVES: 'SEM GALPÃO',
   PEIXES: 'SEM TANQUE',
-  ABELHAS: 'SEM COLMEIA',
+  ABELHAS: 'SEM APIÁRIO',
 };
 
 // ------------------------------------------
@@ -35,7 +35,7 @@ export function calcularIdade(dataNascimento: string | null | undefined): string
     meses += 12;
   }
   if (anos > 0) return `${anos}a ${meses}m`;
-  return `${meses} meses`;
+  return meses === 1 ? '1 mês' : `${meses} meses`;
 }
 
 // ------------------------------------------

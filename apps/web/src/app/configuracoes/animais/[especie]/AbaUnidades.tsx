@@ -1,104 +1,67 @@
 'use client';
 
 // ==========================================
-// IMPORTAÇÕES
+// UNIDADES DE PESO E ÁREA DA ESPÉCIE
+// Vazio segue a unidade geral, de Configurações > Unidades.
 // ==========================================
 import { useEffect, useState } from 'react';
-import { Save, Weight, Ruler } from 'lucide-react';
+import { Save } from 'lucide-react';
+import { pedir } from '@/utils/api';
 
-// ==========================================
-// PROPS
-// ==========================================
-type AbaUnidadesProps = {
+const campo =
+  'block w-full mt-2 border border-gray-300 rounded p-2 text-sm text-gray-900 bg-white font-normal';
+
+export default function AbaUnidades({ especie, onMensagem }: {
   especie: string;
   onMensagem: (texto: string, tipo: 'sucesso' | 'erro') => void;
-};
-
-// ==========================================
-// COMPONENTE
-// ==========================================
-export default function AbaUnidades({ especie, onMensagem }: AbaUnidadesProps) {
-  const [unidadePeso, setUnidadePeso] = useState('KG');
-  const [unidadeArea, setUnidadeArea] = useState('HECTARE');
+}) {
+  const [unidadePeso, setUnidadePeso] = useState('');
+  const [unidadeArea, setUnidadeArea] = useState('');
   const [carregando, setCarregando] = useState(true);
 
-  // Carrega valores atuais da espécie
   useEffect(() => {
-    const carregar = async () => {
-      try {
-        const res = await fetch('http://127.0.0.1:3333/api/especies');
-        if (res.ok) {
-          const lista = await res.json();
-          const obj = lista.find((e: any) => e.id === especie);
-          if (obj) {
-            setUnidadePeso(obj.unidadePeso || 'KG');
-            setUnidadeArea(obj.unidadeArea || 'HECTARE');
-          }
-        }
-      } finally {
+    pedir('especies')
+      .then((lista) => {
+        const atual = lista.find((e: any) => e.id === especie);
+        setUnidadePeso(atual?.unidadePeso || '');
+        setUnidadeArea(atual?.unidadeArea || '');
         setCarregando(false);
-      }
-    };
-    carregar();
+      })
+      .catch((e) => onMensagem(e.message, 'erro'));
   }, [especie]);
 
-  // Salva no banco
   const salvar = async () => {
-    const res = await fetch(`http://127.0.0.1:3333/api/especies/${especie}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unidadePeso, unidadeArea }),
-    });
-
-    if (res.ok) {
+    try {
+      await pedir(`especies/${especie}`, 'PUT', { unidadePeso, unidadeArea });
       onMensagem('Unidades salvas com sucesso!', 'sucesso');
-    } else {
-      onMensagem('Erro ao salvar unidades.', 'erro');
+    } catch (e: any) {
+      onMensagem(e.message, 'erro');
     }
   };
 
-  if (carregando) {
-    return <p className="text-gray-400">Carregando...</p>;
-  }
+  if (carregando) return <p className="text-gray-400">Carregando...</p>;
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        {/* PESO */}
-        <div className="border rounded-lg p-4">
-          <div className="flex items-center gap-2 mb-3 border-b pb-2">
-            <Weight size={20} className="text-[#1b4332]" />
-            <h3 className="font-bold text-gray-800">Unidade de Peso</h3>
-          </div>
-          <select
-            className="w-full border border-gray-300 rounded p-2 text-sm text-gray-900 bg-white"
-            value={unidadePeso}
-            onChange={(e) => setUnidadePeso(e.target.value)}
-          >
+        <label className="border rounded-lg p-4 font-bold text-gray-800">
+          Unidade de peso
+          <select className={campo} value={unidadePeso} onChange={(e) => setUnidadePeso(e.target.value)}>
+            <option value="">Seguir a unidade geral</option>
             <option value="KG">Quilogramas (kg)</option>
             <option value="ARROBA">Arrobas (@)</option>
           </select>
-        </div>
-
-        {/* ÁREA */}
-        <div className="border rounded-lg p-4">
-          <div className="flex items-center gap-2 mb-3 border-b pb-2">
-            <Ruler size={20} className="text-[#1b4332]" />
-            <h3 className="font-bold text-gray-800">Unidade de Área</h3>
-          </div>
-          <select
-            className="w-full border border-gray-300 rounded p-2 text-sm text-gray-900 bg-white"
-            value={unidadeArea}
-            onChange={(e) => setUnidadeArea(e.target.value)}
-          >
+        </label>
+        <label className="border rounded-lg p-4 font-bold text-gray-800">
+          Unidade de área
+          <select className={campo} value={unidadeArea} onChange={(e) => setUnidadeArea(e.target.value)}>
+            <option value="">Seguir a unidade geral</option>
             <option value="HECTARE">Hectares (ha)</option>
             <option value="KM2">Quilômetros² (km²)</option>
             <option value="M2">Metros² (m²)</option>
           </select>
-        </div>
+        </label>
       </div>
-
       <div className="flex justify-end">
         <button
           onClick={salvar}

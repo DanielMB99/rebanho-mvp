@@ -1,9 +1,8 @@
 // ==========================================
-// CRIAÇÃO DE ANIMAIS (RANDOMIZADOS + ESPECIAL 0717)
+// CRIAÇÃO DE ANIMAIS (RANDOMIZADOS + ESPECIAL)
 // ==========================================
 import { randFloat, escolher, dataNascimentoAleatoria } from './utils';
 
-// Situações possíveis dos animais (situação -> status automático)
 const situacoesAnimais = [
   { situacao: 'SAUDÁVEL', status: 'ATIVO' },
   { situacao: 'SAUDÁVEL', status: 'ATIVO' },
@@ -16,6 +15,18 @@ const situacoesAnimais = [
   { situacao: 'MORTO', status: 'INATIVO' },
   { situacao: 'TRANSFERIDO', status: 'INATIVO' },
 ];
+
+const DATA_PESAGEM = new Date('2026-12-01');
+
+// Categorias que só existem para um sexo; nas demais o sexo é sorteado
+const SEXO_POR_CATEGORIA: Record<string, string> = {
+  MATRIZ: 'FEMEA',
+  POSTURA: 'FEMEA',
+  TOURO: 'MACHO',
+  REPRODUTOR: 'MACHO',
+  'CACHAÇO': 'MACHO',
+  'GARANHÃO': 'MACHO',
+};
 
 // Escolhe um pasto compatível com a situação do animal
 function escolherPasto(pastosAtivos: any[], especieId: string, situacao: string) {
@@ -31,20 +42,15 @@ function escolherPasto(pastosAtivos: any[], especieId: string, situacao: string)
 export async function criarAnimais(prisma: any, especies: any[], pastosBase: any[]) {
   const pastosAtivos = pastosBase.filter((p) => p.status === 'ATIVO');
 
-  for (const esp of especies) {
+  for (const esp of especies.filter((e) => e.qtdAnimais > 0)) {
     console.log(`🐄 Criando animais de ${esp.nome}...`);
 
     for (let i = 1; i <= esp.qtdAnimais; i++) {
       const nome = esp.nomes[(i - 1) % esp.nomes.length];
       const brinco = `${esp.prefixoBrinco}${String(i).padStart(3, '0')}`;
       const raca = escolher(esp.racas);
-
-      // BRU é exclusiva do animal 0717: remove da lista de sorteio para os demais bovinos
-      const categoriasDisponiveis =
-        esp.id === 'BOVINO'
-          ? esp.categorias.filter((c: string) => c !== 'BRU')
-          : esp.categorias;
-      const categoria = escolher(categoriasDisponiveis);
+      // BRU é exclusiva do animal 0717
+      const categoria = escolher<string>(esp.categorias.filter((c: string) => c !== 'BRU'));
 
       const situacaoObj = escolher(situacoesAnimais);
       const isInativo = situacaoObj.status === 'INATIVO';
@@ -61,8 +67,11 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
         create: {
           identificacao: brinco,
           nome: nome.toUpperCase(),
-          sexo: escolher(['MACHO', 'FEMEA']),
+          sexo: SEXO_POR_CATEGORIA[categoria] ?? escolher(['MACHO', 'FEMEA']),
           peso,
+          dataUltimaPesagem: DATA_PESAGEM,
+          pesagens: { create: { data: DATA_PESAGEM, peso } },
+          registro: esp.registroPadrao ?? 'INDIVIDUAL',
           especieId: esp.id,
           racaId: `${esp.id}_${raca}`,
           categoriaId: `${esp.id}_${categoria}`,
@@ -77,38 +86,21 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
     }
   }
 
-  // ==========================================
-  // ANIMAL ESPECIAL DE TESTE: 0717 / LULU
-  // Dados fixos conforme a tela de detalhes.
-  // Categoria BRU é exclusiva deste animal.
-  // ==========================================
+  // Animal especial: 0717 / LULU
   await prisma.animal.upsert({
     where: { identificacao: '0717' },
-    update: {
-      nome: 'LULU',
-      sexo: 'FEMEA',
-      peso: 50,
-      especieId: 'BOVINO',
-      racaId: 'BOVINO_GIR',
-      categoriaId: 'BOVINO_BRU',
-      pastoId: 'PASTO CENTRAL',
-      situacao: 'SAUDÁVEL',
-      status: 'ATIVO',
-      dataNascimento: new Date(2026, 2, 6),
-      origem: 'NASCIDO NA FAZENDA',
-      origemVendedor: null,
-      paiBrinco: null,
-      maeBrinco: null,
-    },
+    update: {},
     create: {
       identificacao: '0717',
       nome: 'LULU',
       sexo: 'FEMEA',
-      peso: 50,
+      peso: 150,
+      dataUltimaPesagem: DATA_PESAGEM,
+      pesagens: { create: { data: DATA_PESAGEM, peso: 150 } },
       especieId: 'BOVINO',
       racaId: 'BOVINO_GIR',
       categoriaId: 'BOVINO_BRU',
-      pastoId: 'PASTO CENTRAL',
+      pastoId: 'ALTO DA SERRA',
       situacao: 'SAUDÁVEL',
       status: 'ATIVO',
       dataNascimento: new Date(2026, 2, 6),
@@ -116,6 +108,6 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
       origemVendedor: null,
     },
   });
-
-  console.log('✅ Animais criados com sucesso (0717 fixo + exemplos).');
+ // console.log('✅ Animal especial 0717 / LULU criado.');
+  console.log('✅ Animais criados com sucesso.');
 }

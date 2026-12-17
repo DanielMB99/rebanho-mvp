@@ -2,6 +2,7 @@
 // IMPORTAÇÕES
 // ==========================================
 import MovimentacaoContainer from './MovimentacaoContainer';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // FUNÇÃO DE BUSCA DE DADOS (EXECUTADA NO SERVIDOR)
@@ -9,11 +10,11 @@ import MovimentacaoContainer from './MovimentacaoContainer';
 async function getDados(especieFormatada: string) {
   try {
     // 1. Busca os animais da espécie
-    const resAnimais = await fetch(`http://127.0.0.1:3333/api/animais?especie=${especieFormatada}`, { cache: 'no-store' });
+    const resAnimais = await buscarNoServidor(`animais?especie=${especieFormatada}`);
     const animais = resAnimais.ok ? await resAnimais.json() : [];
 
     // 2. Busca os pastos ATIVOS que contêm essa espécie
-    const resPastos = await fetch(`http://127.0.0.1:3333/api/pastos?status=ATIVO&especie=${especieFormatada}`, { cache: 'no-store' });
+    const resPastos = await buscarNoServidor(`pastos?status=ATIVO&especie=${especieFormatada}`);
     const pastos = resPastos.ok ? await resPastos.json() : [];
 
     return { animais, pastos };

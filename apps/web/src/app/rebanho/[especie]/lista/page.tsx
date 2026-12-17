@@ -5,87 +5,64 @@
 // ==========================================
 import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { LayoutGrid, List } from 'lucide-react';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
+import AlternarVisao, { Visao } from '../../../../components/AlternarVisao';
 import TabelaAnimais from './TabelaAnimais';
 import CardAnimais from './CardAnimais';
 import ModalDetalhesAnimal from './ModalDetalhesAnimal';
 import { ROTULOS_SEM_PASTO_PADRAO } from './helpers';
+import { API_URL } from '@/utils/api';
+import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
-// COMPONENTE PRINCIPAL
+// COMPONENTE PRINCIPAL (CONTAINER)
 // ==========================================
 export default function ListaAnimais() {
   const params = useParams();
   const especie = (params.especie as string).toUpperCase();
 
-  const { formatarPeso, formatarArea, formatarPesoEspecie, formatarAreaEspecie } = useUnidades();
+  const { formatarPesoEspecie } = useUnidades();
 
-  // Estados
+  // ==========================================
+  // ESTADOS
+  // ==========================================
   const [animais, setAnimais] = useState<any[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('');
   const [busca, setBusca] = useState('');
   const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [especieDados, setEspecieDados] = useState<any | null>(null);
+  const [visao, setVisao] = useState<Visao>('tabela');
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const formatarPeso = (kg: number | null | undefined) =>
+    formatarPesoEspecie(kg, especieDados?.unidadePeso);
   const [rotuloSemPasto, setRotuloSemPasto] = useState<string>(
     ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO'
   );
 
-  // Modo de visualização: tabela (lista) ou cards
-  const [modoVisualizacao, setModoVisualizacao] = useState<'lista' | 'cards'>('lista');
-
-  // Dados auxiliares para o modal de detalhes
-  const [racas, setRacas] = useState<any[]>([]);
-  const [categorias, setCategorias] = useState<any[]>([]);
-  const [pastos, setPastos] = useState<any[]>([]);
-  const [formularioConfig, setFormularioConfig] = useState<any | null>(null);
-  const [unidadePeso, setUnidadePeso] = useState<string | null>(null);
-  const [unidadeArea, setUnidadeArea] = useState<string | null>(null);
-  const [iconeEspecie, setIconeEspecie] = useState<string | null>(null);
-
-  const [animalSelecionado, setAnimalSelecionado] = useState<any | null>(null);
-
+  // ==========================================
+  // BUSCA DE DADOS (animais)
+  // ==========================================
   const carregarAnimais = async () => {
-    const res = await fetch(`http://127.0.0.1:3333/api/animais?especie=${especie}`, {
+    const res = await fetch(`${API_URL}/api/animais?especie=${especie}`, {
       cache: 'no-store',
     });
     if (res.ok) setAnimais(await res.json());
   };
 
-  const carregarAuxiliares = async () => {
-    try {
-      const resEspecies = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
-      const especies = resEspecies.ok ? await resEspecies.json() : [];
-      const esp = especies.find((e: any) => e.id === especie);
+  useEffect(() => {
+    carregarAnimais();
+  }, [especie]);
 
-      setFormularioConfig(esp?.formularioConfig || null);
-      setUnidadePeso(esp?.unidadePeso || null);
-      setUnidadeArea(esp?.unidadeArea || null);
-      setIconeEspecie(esp?.icone || null);
-
-      const resRacas = await fetch(`http://127.0.0.1:3333/api/racas?especie=${especie}`, {
-        cache: 'no-store',
-      });
-      if (resRacas.ok) setRacas(await resRacas.json());
-
-      const resCategorias = await fetch(`http://127.0.0.1:3333/api/categorias?especie=${especie}`, {
-        cache: 'no-store',
-      });
-      if (resCategorias.ok) setCategorias(await resCategorias.json());
-
-      const resPastos = await fetch(
-        `http://127.0.0.1:3333/api/pastos?status=ATIVO&especie=${especie}`,
-        { cache: 'no-store' }
-      );
-      if (resPastos.ok) setPastos(await resPastos.json());
-    } catch {}
-  };
-
+  // ==========================================
+  // BUSCA DO RÓTULO "SEM PASTO" (formularioConfig)
+  // ==========================================
   const carregarRotuloSemPasto = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       if (res.ok) {
         const lista = await res.json();
         const esp = lista.find((e: any) => e.id === especie);
+        setEspecieDados(esp ?? null);
         const rotulo = esp?.formularioConfig?.rotuloSemPasto;
         if (rotulo && String(rotulo).trim().length > 0) {
           setRotuloSemPasto(String(rotulo));
@@ -93,15 +70,18 @@ export default function ListaAnimais() {
           setRotuloSemPasto(ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO');
         }
       }
-    } catch {}
+    } catch {
+      // mantém o fallback
+    }
   };
 
   useEffect(() => {
-    carregarAnimais();
-    carregarAuxiliares();
     carregarRotuloSemPasto();
   }, [especie]);
 
+  // ==========================================
+  // SELEÇÃO EM MASSA
+  // ==========================================
   const toggleSelecao = (id: string) => {
     if (selecionados.includes(id)) {
       setSelecionados(selecionados.filter((item) => item !== id));
@@ -119,127 +99,114 @@ export default function ListaAnimais() {
   };
 
   const excluirSelecionados = async () => {
-    if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} animal(is)?`)) return;
+    if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} ${textos.itens}?`)) return;
     for (const id of selecionados) {
-      await fetch(`http://127.0.0.1:3333/api/animais/${id}`, { method: 'DELETE' });
+      await fetch(`${API_URL}/api/animais/${id}`, { method: 'DELETE' });
     }
     setSelecionados([]);
     carregarAnimais();
   };
 
+  // Espécie criada em grupo pode ter animais identificados: aí valem as colunas de animal
+  const padrao = especieDados?.registroPadrao || 'INDIVIDUAL';
+  const registro =
+    padrao === 'GRUPO' && animais.some((a) => a.registro === 'INDIVIDUAL') ? 'INDIVIDUAL' : padrao;
+  const textos =
+    registro === 'COLMEIA'
+      ? { titulo: 'Colmeias', novo: '+ Nova Colmeia', itens: 'colmeia(s)' }
+      : registro === 'GRUPO'
+        ? { titulo: `Grupos de ${nomeNoPlural(especie).toLowerCase()}`, novo: '+ Novo Grupo', itens: 'grupo(s)' }
+        : {
+            titulo: `Gestão e Listagem de ${nomeNoPlural(especie).toUpperCase()}`,
+            novo: '+ Novo Animal',
+            itens: 'animal(is)',
+          };
+
+  // ==========================================
+  // FILTRO E BUSCA
+  // ==========================================
   const animaisFiltrados = useMemo(() => {
     return animais.filter((animal) => {
       const bateStatus = filtroStatus ? animal.status === filtroStatus : true;
       const bateBusca =
         animal.identificacao.includes(busca) ||
-        (animal.nome && animal.nome.toLowerCase().includes(busca.toLowerCase()));
+        (animal.nome && animal.nome.toLowerCase().includes(busca.toLowerCase())) ||
+        (registro !== 'INDIVIDUAL' && String(animal.raca?.nome || '').toLowerCase().includes(busca.toLowerCase()));
       return bateStatus && bateBusca;
     });
-  }, [animais, filtroStatus, busca]);
+  }, [animais, filtroStatus, busca, registro]);
 
+  // ==========================================
+  // RENDERIZAÇÃO
+  // ==========================================
   return (
-    // VISUAL: espaçamento interno da página (p-6)
     <div className="p-6">
-      {/* VISUAL: card branco com sombra suave e borda cinza */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
 
         {/* CABEÇALHO E FILTROS */}
-        {/* VISUAL: faixa superior com espaçamento, borda inferior, layout responsivo, fundo cinza claro */}
         <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50">
-          {/* VISUAL: título (texto grande, negrito, cinza escuro) */}
           <h2 className="text-lg font-bold text-gray-800">
-            Gestão e Listagem de {especie}S
+            {textos.titulo}
           </h2>
 
-          <div className="flex flex-col items-end gap-2">
-            {/* BOTÃO PÍLULA TABELA / CARDS (mesmo padrão dos pastos) */}
-            <div className="flex bg-[#1b4332] rounded-lg p-1">
-              <button
-                onClick={() => setModoVisualizacao('lista')}
-                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
-                  modoVisualizacao === 'lista'
-                    ? 'bg-white text-[#1b4332] shadow-sm'
-                    : 'text-green-100 hover:text-white'
-                }`}
-              >
-                <List size={14} /> Tabela
-              </button>
-              <button
-                onClick={() => setModoVisualizacao('cards')}
-                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
-                  modoVisualizacao === 'cards'
-                    ? 'bg-white text-[#1b4332] shadow-sm'
-                    : 'text-green-100 hover:text-white'
-                }`}
-              >
-                <LayoutGrid size={14} /> Cards
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <AlternarVisao visao={visao} onMudar={setVisao} />
 
-            {/* FILTROS E NOVO ANIMAL */}
-            <div className="flex flex-wrap gap-3 w-full md:w-auto">
-              <select
-                className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
-                value={filtroStatus}
-                onChange={(e) => setFiltroStatus(e.target.value)}
-              >
-                <option value="">Todos os Status</option>
-                <option value="ATIVO">ATIVO</option>
-                <option value="BLOQUEADO">BLOQUEADO</option>
-                <option value="INATIVO">INATIVO</option>
-              </select>
+            <select
+              className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
+              value={filtroStatus}
+              onChange={(e) => setFiltroStatus(e.target.value)}
+            >
+              <option value="">Todos os Status</option>
+              <option value="ATIVO">ATIVO</option>
+              <option value="BLOQUEADO">BLOQUEADO</option>
+              <option value="INATIVO">INATIVO</option>
+            </select>
 
-              <input
-                type="text"
-                placeholder="Buscar brinco/nome..."
-                className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
+            <input
+              type="text"
+              placeholder={registro === 'COLMEIA' ? 'Buscar código/espécie...' : registro === 'GRUPO' ? 'Buscar código/linhagem...' : 'Buscar brinco/nome...'}
+              className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
 
-              <a
-                href={`/rebanho/${params.especie}/novo`}
-                className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm font-medium"
-              >
-                + Novo Animal
-              </a>
-            </div>
+            <a
+              href={`/rebanho/${params.especie}/novo`}
+              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm font-medium"
+            >
+              {textos.novo}
+            </a>
           </div>
         </div>
 
-        {/* VISUALIZAÇÃO: TABELA OU CARDS */}
-        {modoVisualizacao === 'lista' ? (
-          <TabelaAnimais
+        {visao === 'cards' ? (
+          <CardAnimais
             animais={animaisFiltrados}
-            selecionados={selecionados}
-            onToggleSelecao={toggleSelecao}
-            onToggleTodos={toggleTodos}
-            onCliqueDuplo={(animal) => setAnimalSelecionado(animal)}
+            onAbrir={setAbertoId}
             formatarPeso={formatarPeso}
-            formatarArea={formatarArea}
-            formatarPesoEspecie={formatarPesoEspecie}
-            formatarAreaEspecie={formatarAreaEspecie}
             rotuloSemPasto={rotuloSemPasto}
-            unidadePeso={unidadePeso}
-            unidadeArea={unidadeArea}
+            formularioConfig={especieDados?.formularioConfig}
           />
         ) : (
-          <div className="p-4">
-            <CardAnimais
-              animais={animaisFiltrados}
-              onCliqueDuplo={(animal) => setAnimalSelecionado(animal)}
-              unidadePeso={unidadePeso}
-              unidadeArea={unidadeArea}
-              rotuloSemPasto={rotuloSemPasto}
-            />
-          </div>
+        <TabelaAnimais
+          animais={animaisFiltrados}
+          selecionados={selecionados}
+          onToggleSelecao={toggleSelecao}
+          onToggleTodos={toggleTodos}
+          onCliqueDuplo={(animal) => setAbertoId(animal.id)}
+          formatarPeso={formatarPeso}
+          rotuloSemPasto={rotuloSemPasto}
+          registro={registro}
+          formularioConfig={especieDados?.formularioConfig}
+        />
         )}
 
-        {/* RODAPÉ DE EXCLUSÃO EM MASSA (aparece só quando há selecionados, no modo tabela) */}
-        {selecionados.length > 0 && modoVisualizacao === 'lista' && (
+        {/* RODAPÉ DE EXCLUSÃO EM MASSA */}
+        {selecionados.length > 0 && visao === 'tabela' && (
           <div className="p-4 bg-red-50 border-t border-red-200 flex justify-between items-center animate-fade-in">
             <span className="text-sm font-medium text-red-800">
-              {selecionados.length} animal(is) selecionado(s)
+              {selecionados.length} {textos.itens} na seleção
             </span>
             <button
               onClick={excluirSelecionados}
@@ -251,23 +218,12 @@ export default function ListaAnimais() {
         )}
       </div>
 
-      {/* MODAL DE DETALHES */}
-      {animalSelecionado && (
+      {abertoId && especieDados && (
         <ModalDetalhesAnimal
-          animal={animalSelecionado}
-          especieNome={especie}
-          racas={racas}
-          categorias={categorias}
-          pastos={pastos}
-          formularioConfig={formularioConfig}
-          unidadePeso={unidadePeso}
-          unidadeArea={unidadeArea}
-          iconeEspecie={iconeEspecie}
-          onFechar={() => setAnimalSelecionado(null)}
-          onAtualizado={() => {
-            setAnimalSelecionado(null);
-            carregarAnimais();
-          }}
+          animalId={abertoId}
+          especie={especieDados}
+          onFechar={() => setAbertoId(null)}
+          onAtualizado={carregarAnimais}
         />
       )}
     </div>

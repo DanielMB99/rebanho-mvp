@@ -17,6 +17,7 @@ import {
   Smile,
 } from 'lucide-react';
 import IconeEspecie from '../../../components/IconeEspecie';
+import { API_URL } from '@/utils/api';
 
 // ==========================================
 // ÍCONES DISPONÍVEIS
@@ -93,7 +94,7 @@ export default function ConfiguracoesAnimais() {
   const carregarEspecies = async () => {
     setCarregando(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+      const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       if (res.ok) {
         const lista = await res.json();
         lista.sort(
@@ -145,7 +146,7 @@ export default function ConfiguracoesAnimais() {
         ordem: especies.map((e, idx) => ({ id: e.id, ordem: idx + 1 })),
       };
 
-      await fetch('http://127.0.0.1:3333/api/especies/ordem', {
+      await fetch(`${API_URL}/api/especies/ordem`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -167,7 +168,7 @@ export default function ConfiguracoesAnimais() {
 
     setCriandoEspecie(true);
     try {
-      const res = await fetch('http://127.0.0.1:3333/api/especies', {
+      const res = await fetch(`${API_URL}/api/especies`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nome: nomeNovaEspecie.trim().toUpperCase() }),
@@ -202,7 +203,7 @@ export default function ConfiguracoesAnimais() {
 
     setRenomeando(true);
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${renomeandoId}/renomear`, {
+      const res = await fetch(`${API_URL}/api/especies/${renomeandoId}/renomear`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ novoNome: novoNome.trim().toUpperCase() }),
@@ -232,7 +233,7 @@ export default function ConfiguracoesAnimais() {
     }
 
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${esp.id}`, {
+      const res = await fetch(`${API_URL}/api/especies/${esp.id}`, {
         method: 'DELETE',
       });
 
@@ -262,7 +263,7 @@ export default function ConfiguracoesAnimais() {
     if (!iconeEditandoId) return;
     setSalvandoIcone(true);
     try {
-      const res = await fetch(`http://127.0.0.1:3333/api/especies/${iconeEditandoId}`, {
+      const res = await fetch(`${API_URL}/api/especies/${iconeEditandoId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ icone: iconeSelecionado }),
@@ -289,12 +290,12 @@ export default function ConfiguracoesAnimais() {
       {/* CABEÇALHO */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link href="/configuracoes" className="text-gray-300 hover:text-white transition-colors">
+          <Link href="/configuracoes" className="text-gray-400 hover:text-gray-800 transition-colors">
             <ArrowLeft size={28} />
           </Link>
           <div>
-            <h1 className="text-2xl font-bold text-white">Configurações de Animais</h1>
-            <p className="text-sm text-gray-300">
+            <h1 className="text-2xl font-bold text-gray-800">Configurações de Animais</h1>
+            <p className="text-sm text-gray-500">
               Selecione uma espécie para gerenciar suas Raças e Categorias. Arraste os cards para reordenar.
             </p>
           </div>
@@ -324,14 +325,14 @@ export default function ConfiguracoesAnimais() {
         </div>
       )}
 
-      {salvandoOrdem && <div className="text-xs text-gray-300">Salvando nova ordem...</div>}
+      {salvandoOrdem && <div className="text-xs text-gray-500">Salvando nova ordem...</div>}
 
       {/* GRID DE CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {carregando ? (
-          <p className="text-gray-300 italic col-span-3 text-center py-10">Carregando...</p>
+          <p className="text-gray-500 italic col-span-3 text-center py-10">Carregando...</p>
         ) : especies.length === 0 ? (
-          <p className="text-gray-300 italic col-span-3 text-center py-10">Nenhuma espécie cadastrada.</p>
+          <p className="text-gray-500 italic col-span-3 text-center py-10">Nenhuma espécie cadastrada.</p>
         ) : (
           especies.map((esp) => (
             <div

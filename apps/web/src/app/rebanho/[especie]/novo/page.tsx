@@ -2,56 +2,41 @@
 // IMPORTAÇÕES
 // ==========================================
 import FormularioCadastro from './FormularioCadastro';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // FUNÇÃO PARA BUSCAR OS DADOS AUXILIARES
 // ==========================================
 async function getDadosAuxiliares(especieFormatada: string) {
   try {
-    // 1) Espécies (para pegar o formularioConfig e as unidades)
-    const resEspecies = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    // 1. Busca as espécies cadastradas
+    const resEspecies = await buscarNoServidor('especies');
     const especies = resEspecies.ok ? await resEspecies.json() : [];
     const especieAtual = especies.find((e: any) => e.id === especieFormatada);
 
-    // 2) Raças filtradas pela espécie
-    const resRacas = await fetch(
-      `http://127.0.0.1:3333/api/racas?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    // 2. Busca as raças FILTRADAS pela espécie atual
+    const resRacas = await buscarNoServidor(`racas?especie=${especieFormatada}`);
     const racas = resRacas.ok ? await resRacas.json() : [];
 
-    // 3) Categorias filtradas pela espécie
-    const resCategorias = await fetch(
-      `http://127.0.0.1:3333/api/categorias?especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    // 3. Busca as categorias FILTRADAS pela espécie atual
+    const resCategorias = await buscarNoServidor(`categorias?especie=${especieFormatada}`);
     const categorias = resCategorias.ok ? await resCategorias.json() : [];
 
-    // 4) Pastos ATIVOS e compatíveis com a espécie
-    const resPastos = await fetch(
-      `http://127.0.0.1:3333/api/pastos?status=ATIVO&especie=${especieFormatada}`,
-      { cache: 'no-store' }
-    );
+    // 4. Busca os pastos ATIVOS E COMPATÍVEIS com a espécie atual
+    const resPastos = await buscarNoServidor(`pastos?status=ATIVO&especie=${especieFormatada}`);
     const pastos = resPastos.ok ? await resPastos.json() : [];
 
-    // 5) Retorno consolidado
     return {
       racas,
       categorias,
       pastos,
       formularioConfig: especieAtual?.formularioConfig || null,
-      unidadePeso: especieAtual?.unidadePeso || null,
-      unidadeArea: especieAtual?.unidadeArea || null,
+      registroPadrao: especieAtual?.registroPadrao,
+      unidadePeso: especieAtual?.unidadePeso,
+      unidadeArea: especieAtual?.unidadeArea,
     };
   } catch {
-    return {
-      racas: [],
-      categorias: [],
-      pastos: [],
-      formularioConfig: null,
-      unidadePeso: null,
-      unidadeArea: null,
-    };
+    return { racas: [], categorias: [], pastos: [], formularioConfig: null };
   }
 }
 
@@ -66,14 +51,8 @@ export default async function NovoAnimal({
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
 
-  const {
-    racas,
-    categorias,
-    pastos,
-    formularioConfig,
-    unidadePeso,
-    unidadeArea,
-  } = await getDadosAuxiliares(especieFormatada);
+  const { racas, categorias, pastos, formularioConfig, registroPadrao, unidadePeso, unidadeArea } =
+    await getDadosAuxiliares(especieFormatada);
 
   return (
     <FormularioCadastro
@@ -83,6 +62,7 @@ export default async function NovoAnimal({
       categorias={categorias}
       pastos={pastos}
       formularioConfig={formularioConfig}
+      registroPadrao={registroPadrao}
       unidadePeso={unidadePeso}
       unidadeArea={unidadeArea}
     />
