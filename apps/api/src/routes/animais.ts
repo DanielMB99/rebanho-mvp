@@ -291,32 +291,5 @@ export default function animaisRoutes(prisma: PrismaClient) {
     }
   });
 
-  // ==========================================
-  // ROTAS DA LIXEIRA
-  // ==========================================
-  router.get('/lixeira/animais', async (req, res) => {
-    try {
-      const animais = await prisma.animal.findMany({
-        where: { deletado: true },
-        include: { especie: true },
-      });
-      res.json(animais);
-    } catch {
-      res.json([]);
-    }
-  });
-
-  router.put('/lixeira/animais/:id/restaurar', async (req, res) => {
-    try {
-      await prisma.animal.update({
-        where: { id: req.params.id },
-        data: { deletado: false, deletadoEm: null },
-      });
-      res.json({ message: 'Animal restaurado.' });
-    } catch {
-      res.status(500).json({ error: 'Erro ao restaurar.' });
-    }
-  });
-
   return router;
 }
