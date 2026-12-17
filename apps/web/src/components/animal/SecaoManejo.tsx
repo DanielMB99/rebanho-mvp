@@ -1,7 +1,7 @@
 'use client';
 
 // ==========================================
-// SEÇÃO FIXA DO FORMULÁRIO: REGISTRO, LOTE, CICLO E COMPRA
+// SEÇÃO FIXA DO FORMULÁRIO: LOTE, CICLO E COMPRA
 // Aparece para toda espécie, sem depender do formularioConfig.
 // ==========================================
 import { useEffect, useState } from 'react';
@@ -59,38 +59,6 @@ export default function SecaoManejo({
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {valores['registro'] !== 'COLMEIA' && (
-          <div>
-            <label htmlFor="registro" className={labelClass}>Tipo de registro</label>
-            <select
-              id="registro"
-              className={inputClass}
-              value={valores['registro']}
-              onChange={(e) => setValor('registro', e.target.value)}
-            >
-              <option value="INDIVIDUAL">Animal identificado</option>
-              <option value="GRUPO">Grupo (galpão, tanque)</option>
-            </select>
-          </div>
-        )}
-
-        {ehGrupo && (
-          <div>
-            <label htmlFor="quantidade" className={labelClass}>Quantidade no grupo *</label>
-            <input
-              id="quantidade"
-              type="number"
-              min={1}
-              step={1}
-              required
-              className={inputClass}
-              value={valores['quantidade']}
-              onChange={(e) => setValor('quantidade', e.target.value)}
-            />
-            <p className="text-[11px] text-gray-400 mt-1">O peso informado é a média por cabeça.</p>
-          </div>
-        )}
-
         <div>
           <label htmlFor="loteId" className={labelClass}>Lote</label>
           <select

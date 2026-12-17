@@ -11,8 +11,7 @@ import {
   COLUNAS_PADRAO,
   LS_COLUNAS,
   LS_ORDEM,
-  ROTULOS_COLMEIA,
-  FORA_DA_COLMEIA,
+  colunasDoRegistro,
 } from './colunasAnimais';
 import { calcularIdade, getSituacaoColor } from './helpers';
 
@@ -27,7 +26,8 @@ type TabelaAnimaisProps = {
   onCliqueDuplo: (animal: any) => void;
   formatarPeso: (pesoKg: number | null | undefined) => string;
   rotuloSemPasto: string;
-  ehColmeia?: boolean;
+  registro: string; // o tipo que predomina na lista
+  formularioConfig?: any;
 };
 
 // ==========================================
@@ -41,7 +41,8 @@ export default function TabelaAnimais({
   onCliqueDuplo,
   formatarPeso,
   rotuloSemPasto,
-  ehColmeia = false,
+  registro,
+  formularioConfig,
 }: TabelaAnimaisProps) {
   const lista = animais || [];
 
@@ -224,7 +225,7 @@ export default function TabelaAnimais({
       case 'lote':
         return <span>{animal.lote?.nome || '-'}</span>;
       case 'quantidade':
-        return <span>{animal.quantidade}</span>;
+        return <span>{Number(animal.quantidade).toLocaleString('pt-BR')}</span>;
       case 'situacao':
         return (
           <span
@@ -240,7 +241,7 @@ export default function TabelaAnimais({
     }
   };
 
-  const colunasVisiveis = ehColmeia ? colunas.filter((c) => !FORA_DA_COLMEIA.has(c.id)) : colunas;
+  const colunasVisiveis = colunasDoRegistro(colunas, registro, formularioConfig);
 
   // ------------------------------------------
   // RENDERIZAÇÃO
@@ -275,7 +276,7 @@ export default function TabelaAnimais({
                   }`}
                 >
                   <span className="inline-flex items-center gap-1">
-                    {(ehColmeia && ROTULOS_COLMEIA[col.id]) || col.label}
+                    {col.label}
                     {ordenando && direcao && (
                       <span className="text-[#1b4332]">
                         {direcao === 'asc' ? (
@@ -299,7 +300,7 @@ export default function TabelaAnimais({
                 colSpan={colunasVisiveis.length + 1}
                 className="p-8 text-center text-gray-500 italic"
               >
-                {ehColmeia ? 'Nenhuma colmeia encontrada.' : 'Nenhum animal encontrado.'}
+                Nenhum registro encontrado.
               </td>
             </tr>
           ) : (

@@ -37,10 +37,33 @@ export const COLUNAS_PADRAO: Coluna[] = [
 export const LS_COLUNAS = 'agrologix_animais_colunas';
 export const LS_ORDEM = 'agrologix_animais_ordem';
 
-// Colmeia não tem apelido, sexo nem idade própria
-export const FORA_DA_COLMEIA = new Set<ColunaId>(['nome', 'sexo', 'idade', 'quantidade']);
-export const ROTULOS_COLMEIA: Partial<Record<ColunaId, string>> = {
-  identificacao: 'Colmeia',
-  raca: 'Espécie de abelha',
-  pasto: 'Local',
-};
+// ------------------------------------------
+// Grupo não tem apelido nem sexo; colmeia também não tem idade nem quantidade.
+// Os nomes de raça e local vêm do formulário da espécie (ex.: "Galpão").
+// ------------------------------------------
+const FORA_DO_GRUPO: ColunaId[] = ['nome', 'sexo'];
+const FORA_DA_COLMEIA: ColunaId[] = ['nome', 'sexo', 'idade', 'quantidade'];
+
+function rotuloNoFormulario(formularioConfig: any, campoId: string): string | undefined {
+  return (formularioConfig?.secoes || [])
+    .flatMap((s: any) => s.campos || [])
+    .find((c: any) => c.id === campoId)?.label;
+}
+
+export function colunasDoRegistro(
+  colunas: Coluna[],
+  registro: string,
+  formularioConfig: any
+): Coluna[] {
+  if (registro === 'INDIVIDUAL') return colunas;
+  const fora = registro === 'COLMEIA' ? FORA_DA_COLMEIA : FORA_DO_GRUPO;
+  const rotulos: Partial<Record<ColunaId, string | undefined>> = {
+    identificacao: registro === 'COLMEIA' ? 'Colmeia' : 'Grupo',
+    raca: rotuloNoFormulario(formularioConfig, 'racaId'),
+    pasto: rotuloNoFormulario(formularioConfig, 'pastoId'),
+    ...(registro === 'GRUPO' && { peso: 'Peso médio' }),
+  };
+  return colunas
+    .filter((c) => !fora.includes(c.id))
+    .map((c) => ({ ...c, label: rotulos[c.id] || c.label }));
+}

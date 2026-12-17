@@ -8,6 +8,7 @@ import { AlertCircle, Save } from 'lucide-react';
 import CampoDinamico, { CampoConfig } from './CampoDinamico';
 import CamposEspeciais from './CamposEspeciais';
 import SecaoManejo from './SecaoManejo';
+import SecaoRegistro from './SecaoRegistro';
 import { camposFixosFallback } from './camposFixos';
 import {
   ROTULOS_SEM_PASTO_PADRAO,
@@ -36,8 +37,11 @@ type FormularioAnimalProps = {
 // Campos que têm render especial (selects customizados)
 const CAMPOS_ESPECIAIS = new Set(['racaId', 'categoriaId', 'pastoId']);
 
-// Colmeia é uma colônia: não tem apelido nem sexo, e a rainha tem painel próprio
-const CAMPOS_FORA_DA_COLMEIA = new Set(['nome', 'sexo', 'dataNascimento', 'paiBrinco', 'maeBrinco', 'custom_rainha']);
+// Grupo e colmeia não têm apelido, sexo nem pais
+const CAMPOS_SO_DE_ANIMAL = new Set(['nome', 'sexo', 'paiBrinco', 'maeBrinco', 'sisbov']);
+
+// Colmeia também não tem idade própria, e a rainha tem painel na página dela
+const CAMPOS_FORA_DA_COLMEIA = new Set(['dataNascimento', 'custom_rainha']);
 
 // Na edição o peso vem do histórico de pesagens, na tela do animal
 const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
@@ -104,8 +108,11 @@ export default function FormularioAnimal({
   const [salvando, setSalvando] = useState(false);
 
   const ehColmeia = valores['registro'] === 'COLMEIA';
+  const ehGrupo = valores['registro'] === 'GRUPO';
+  const unidade = ehColmeia ? 'a colmeia' : ehGrupo ? 'o grupo' : 'o animal';
   const campoAparece = (c: any) =>
     c.visivel !== false &&
+    !((ehColmeia || ehGrupo) && CAMPOS_SO_DE_ANIMAL.has(c.id)) &&
     !(ehColmeia && CAMPOS_FORA_DA_COLMEIA.has(c.id)) && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
 
   const configTemOrigem = secoesOrdenadas.some((s: any) =>
@@ -142,7 +149,7 @@ export default function FormularioAnimal({
     setErro('');
 
     if (semPasto) {
-      const ok = confirm(`${ehColmeia ? 'A colmeia' : 'O animal'} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
+      const ok = confirm(`${unidade.charAt(0).toUpperCase()}${unidade.slice(1)} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
       if (!ok) return;
     }
 
@@ -159,7 +166,7 @@ export default function FormularioAnimal({
       const payload: Record<string, any> = {
         identificacao: String(valores['identificacao'] || '').replace(/\D/g, ''),
         nome: valores['nome'] || null,
-        sisbov: valores['sisbov'] || null,
+        sisbov: ehColmeia || ehGrupo ? null : valores['sisbov'] || null,
         dataNascimento: ehColmeia ? null : valores['dataNascimento'] || null,
         sexo: valores['sexo'] || null,
         racaId: valores['racaId'] || null,
@@ -170,7 +177,7 @@ export default function FormularioAnimal({
           dataUltimaPesagem: valores['dataUltimaPesagem'] || null,
         }),
         registro: valores['registro'],
-        quantidade: valores['quantidade'],
+        quantidade: ehGrupo ? valores['quantidade'] : 1,
         loteId: valores['loteId'] || null,
         cicloId: valores['cicloId'] || null,
         dataCompra: valores['dataCompra'] || null,
@@ -178,8 +185,8 @@ export default function FormularioAnimal({
         pastoId: valores['pastoId'] || null,
         origem: valores['origem'] || null,
         origemVendedor: valores['origemVendedor'] || null,
-        paiBrinco: valores['paiBrinco'] || null,
-        maeBrinco: valores['maeBrinco'] || null,
+        paiBrinco: ehColmeia || ehGrupo ? null : valores['paiBrinco'] || null,
+        maeBrinco: ehColmeia || ehGrupo ? null : valores['maeBrinco'] || null,
         especieId,
         dadosExtras: Object.keys(dadosExtras).length > 0 ? dadosExtras : null,
       };
@@ -217,8 +224,8 @@ export default function FormularioAnimal({
     <div className="max-w-5xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-gray-200">
       <h1 className="text-2xl font-bold text-[#1b4332] mb-6 border-b pb-2">
         {modo === 'cadastro'
-          ? ehColmeia ? 'Cadastro de colmeia' : `Cadastro de ${especieNome} — Rebanho`
-          : `Editar ${especieNome} — ${ehColmeia ? 'Colmeia' : 'Brinco'} ${animalInicial?.identificacao || ''}`}
+          ? ehColmeia ? 'Cadastro de colmeia' : ehGrupo ? `Cadastro de grupo — ${especieNome}` : `Cadastro de ${especieNome} — Rebanho`
+          : `Editar ${especieNome} — ${ehColmeia ? 'Colmeia' : ehGrupo ? 'Grupo' : 'Brinco'} ${animalInicial?.identificacao || ''}`}
       </h1>
 
       {erro && (
@@ -228,12 +235,14 @@ export default function FormularioAnimal({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {!ehColmeia && <SecaoRegistro valores={valores} setValor={setValor} />}
+
         {secoesOrdenadas.map((secao: any) => {
           const camposVisiveis = (secao.campos || []).filter(campoAparece);
           if (camposVisiveis.length === 0) return null;
 
           return (
-            <div key={secao.id} className="pt-4 first:pt-0 border-t first:border-t-0">
+            <div key={secao.id} className="pt-4 first:pt-0 border-t border-gray-200 first:border-t-0">
               <h2 className="text-sm font-bold text-[#1b4332] mb-3 uppercase tracking-wider">
                 {secao.titulo}
               </h2>

@@ -105,7 +105,7 @@ export function valoresIniciais(
     paiBrinco: '',
     maeBrinco: '',
     registro: registroPadrao,
-    quantidade: 1,
+    quantidade: '', // preenchida só em grupo
     loteId: '',
     cicloId: '',
     dataCompra: hoje,
