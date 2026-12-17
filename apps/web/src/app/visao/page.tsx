@@ -9,14 +9,14 @@ import GraficoBarras from '../../components/graficos/GraficoBarras';
 
 // Componentes de formatação e cards (src/components)
 import CardsResumo from '../../components/CardsResumo';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getDashboardGeral() {
   try {
-    const res = await fetch(`${API_URL}/api/dashboard/geral`, { cache: 'no-store' });
+    const res = await buscarNoServidor('dashboard/geral');
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -56,12 +56,12 @@ export default async function Home() {
     <div className="space-y-6">
 
       {/* ==========================================
-          CABEÇALHO (fundo escuro → texto branco)
+          CABEÇALHO
           ========================================== */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-white">Visão Geral da Fazenda</h1>
-          <p className="text-gray-300 text-sm">Resumo geral do plantel e da operação.</p>
+          <h1 className="text-3xl font-bold text-gray-800">Visão Geral da Fazenda</h1>
+          <p className="text-gray-500 text-sm">Resumo geral do plantel e da operação.</p>
         </div>
         <Link
           href="/rebanho"
@@ -80,7 +80,7 @@ export default async function Home() {
           SEÇÃO 1 — REBANHO (4 gráficos)
           ========================================== */}
       <section>
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
+        <h2 className="text-sm font-bold text-[#1b4332] uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
           Rebanho
         </h2>
 
@@ -141,7 +141,7 @@ export default async function Home() {
           SEÇÃO 2 — PLANTAÇÃO (4 gráficos ilustrativos)
           ========================================== */}
       <section>
-        <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
+        <h2 className="text-sm font-bold text-[#1b4332] uppercase tracking-wider mb-3 border-b border-green-700 pb-1">
           Plantação & Safras
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

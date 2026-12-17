@@ -18,6 +18,7 @@ export async function pedir(caminho: string, metodo = 'GET', corpo?: unknown): P
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const dados = res.status === 204 ? null : await res.json().catch(() => ({}));
+  if (res.status === 401 && !caminho.startsWith('auth/')) window.location.replace('/login');
   if (!res.ok) throw new Error(dados?.error || 'Erro ao falar com o servidor.');
   return dados;
 }

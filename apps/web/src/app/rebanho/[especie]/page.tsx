@@ -4,7 +4,7 @@
 import CardsEstatisticasEspecie from '../../../components/rebanho/CardsEstatisticasEspecie';
 import BlocoGrafico from '../../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../../components/graficos/GraficoBarras';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
@@ -29,10 +29,7 @@ async function getEstatisticas(especie: string) {
   };
 
   try {
-    const res = await fetch(
-      `${API_URL}/api/dashboard/estatisticas/${especie.toUpperCase()}`,
-      { cache: 'no-store' }
-    );
+    const res = await buscarNoServidor(`dashboard/estatisticas/${especie.toUpperCase()}`);
     if (!res.ok) return padrao;
     const data = await res.json();
     return { ...padrao, ...data };

@@ -3,7 +3,7 @@
 // ==========================================
 
 import ListaPastos from './ListaPastos';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 
 // ==========================================
@@ -12,11 +12,11 @@ import { API_URL } from '@/utils/api';
 async function getDados(especieFormatada: string) {
   try {
     // 1. Busca a lista de pastos FILTRADA pela espécie atual
-    const resPastos = await fetch(`${API_URL}/api/pastos?especie=${especieFormatada}`, { cache: 'no-store' });
+    const resPastos = await buscarNoServidor(`pastos?especie=${especieFormatada}`);
     const pastos = resPastos.ok ? await resPastos.json() : [];
 
     // 2. Busca a lista de espécies (para preencher os checkboxes do formulário)
-    const resEspecies = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
+    const resEspecies = await buscarNoServidor('especies');
     const especies = resEspecies.ok ? await resEspecies.json() : [];
 
     return { pastos, especies };

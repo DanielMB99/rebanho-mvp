@@ -5,14 +5,14 @@ import CardsEstatisticasGerais from '../../components/rebanho/CardsEstatisticasG
 import CardsPorEspecie from '../../components/rebanho/CardsPorEspecie';
 import BlocoGrafico from '../../components/rebanho/BlocoGrafico';
 import GraficoBarras from '../../components/graficos/GraficoBarras';
-import { API_URL } from '@/utils/api';
+import { buscarNoServidor } from '@/utils/apiServidor';
 
 // ==========================================
 // BUSCA DE DADOS (SERVER)
 // ==========================================
 async function getEspecies() {
   try {
-    const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
+    const res = await buscarNoServidor('especies');
     if (!res.ok) return [];
     return res.json();
   } catch {
@@ -37,11 +37,11 @@ async function getEstatisticas(especie?: string) {
   };
 
   try {
-    const url = especie
-      ? `${API_URL}/api/dashboard/estatisticas?especie=${especie}`
-      : `${API_URL}/api/dashboard/estatisticas`;
+    const caminho = especie
+      ? `dashboard/estatisticas?especie=${especie}`
+      : `dashboard/estatisticas`;
 
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await buscarNoServidor(caminho);
     if (!res.ok) return padrao;
     return res.json();
   } catch {

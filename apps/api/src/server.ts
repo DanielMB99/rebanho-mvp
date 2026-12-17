@@ -2,12 +2,13 @@
 // IMPORTAÇÕES
 // ==========================================
 import express from 'express';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 // Importação das rotas modulares
+import authRoutes from './routes/auth';
+import { exigirAdmin, exigirSessao } from './auth/sessao';
 import especiesRoutes from './routes/especies';
 import racasRoutes from './routes/racas';
 import pastosRoutes from './routes/pastos';
@@ -30,23 +31,29 @@ const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 // Middlewares
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
 app.use(express.json());
 
 // ==========================================
-// CONECTANDO AS ROTAS MODULARES
+// ROTAS PÚBLICAS
 // ==========================================
+app.get('/api/saude', async (req, res) => {
+  await prisma.$queryRaw`SELECT 1`;
+  res.json({ ok: true });
+});
+app.use('/api/auth', authRoutes(prisma));
+
+// ==========================================
+// CONECTANDO AS ROTAS MODULARES
+// Daqui para baixo, tudo exige login
+// ==========================================
+app.use('/api', exigirSessao(prisma));
 app.use('/api/especies', especiesRoutes(prisma));
 app.use('/api', racasRoutes(prisma)); // Raças e Categorias compartilham o mesmo arquivo
 app.use('/api/pastos', pastosRoutes(prisma));
 app.use('/api/animais', animaisRoutes(prisma));
 app.use('/api/dashboard', dashboardRoutes(prisma));
 app.use('/api/fazenda', fazendaRoutes(prisma));    // <-- NOVO
-app.use('/api/usuarios', usuariosRoutes(prisma));  // <-- NOVO
+app.use('/api/usuarios', exigirAdmin, usuariosRoutes(prisma));  // <-- NOVO
 app.use('/api/lixeira', lixeiraRoutes(prisma));
 app.use('/api/lotes', agrupamentosRoutes(prisma, 'lote'));
 app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
