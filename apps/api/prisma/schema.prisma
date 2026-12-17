@@ -289,12 +289,15 @@ model Despesa {
   descricao   String
   data        DateTime  @db.Date
   valor       Decimal   @db.Decimal(14, 2)
+  origem      String    @default("MANUAL") // MANUAL, INSUMO ou PAGAMENTO
   createdAt   DateTime  @default(now())
 
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
 
   parcelas    ParcelaCusto[]
+  aplicacao   AplicacaoInsumo?
+  pagamento   PagamentoFuncionario?
 
   @@index([data])
 }
@@ -316,6 +319,64 @@ model ParcelaCusto {
   @@index([despesaId])
   @@index([cadeiaId])
   @@index([animalId])
+}
+
+// ==========================================
+// INSUMOS E ESTOQUE
+// A compra aumenta o estoque; só a aplicação vira custo, pela despesa gerada.
+// ==========================================
+model Insumo {
+  id              String    @id @default(cuid())
+  nome            String
+  modulo          String    // REBANHO, PLANTACAO, MAQUINARIO ou FAZENDA
+  categoria       String
+  unidade         String
+  fornecedor      String?
+  estoqueMinimo   Decimal   @default(0) @db.Decimal(14, 3)
+  quantidade      Decimal   @default(0) @db.Decimal(14, 3) // saldo
+  valorEstoque    Decimal   @default(0) @db.Decimal(14, 2) // saldo em reais
+  createdAt       DateTime  @default(now())
+
+  deletado        Boolean   @default(false)
+  deletadoEm      DateTime?
+
+  entradas        EntradaEstoque[]
+  aplicacoes      AplicacaoInsumo[]
+}
+
+model EntradaEstoque {
+  id          String    @id @default(cuid())
+  insumoId    String
+  insumo      Insumo    @relation(fields: [insumoId], references: [id], onDelete: Restrict)
+  data        DateTime  @db.Date
+  quantidade  Decimal   @db.Decimal(14, 3)
+  valor       Decimal   @db.Decimal(14, 2) // total da compra
+  fornecedor  String?
+  loteProduto String?
+  validade    DateTime? @db.Date
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  @@index([insumoId])
+}
+
+model AplicacaoInsumo {
+  id          String    @id @default(cuid())
+  insumoId    String
+  insumo      Insumo    @relation(fields: [insumoId], references: [id], onDelete: Restrict)
+  data        DateTime  @db.Date
+  quantidade  Decimal   @db.Decimal(14, 3)
+  custo       Decimal   @db.Decimal(14, 2)
+  despesaId   String    @unique
+  despesa     Despesa   @relation(fields: [despesaId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  @@index([insumoId])
 }
 
 // ==========================================
@@ -384,6 +445,29 @@ model Funcionario {
 
   deletado    Boolean   @default(false)
   deletadoEm  DateTime?
+
+  pagamentos  PagamentoFuncionario[]
+}
+
+// Custo do mês de um funcionário. Há no máximo um não excluído por competência.
+model PagamentoFuncionario {
+  id            String      @id @default(cuid())
+  funcionarioId String
+  funcionario   Funcionario @relation(fields: [funcionarioId], references: [id], onDelete: Restrict)
+  competencia   DateTime    @db.Date // primeiro dia do mês
+  salario       Decimal     @default(0) @db.Decimal(14, 2)
+  encargos      Decimal     @default(0) @db.Decimal(14, 2)
+  beneficios    Decimal     @default(0) @db.Decimal(14, 2)
+  outros        Decimal     @default(0) @db.Decimal(14, 2)
+  total         Decimal     @db.Decimal(14, 2)
+  despesaId     String      @unique
+  despesa       Despesa     @relation(fields: [despesaId], references: [id], onDelete: Restrict)
+  createdAt     DateTime    @default(now())
+
+  deletado      Boolean     @default(false)
+  deletadoEm    DateTime?
+
+  @@index([funcionarioId, competencia])
 }
 
 // ==========================================

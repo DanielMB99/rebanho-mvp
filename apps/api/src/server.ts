@@ -8,7 +8,7 @@ import { PrismaClient } from '@prisma/client';
 
 // Importação das rotas modulares
 import authRoutes from './routes/auth';
-import { exigirAdmin, exigirSessao } from './auth/sessao';
+import { exigirAdmin, exigirGestor, exigirSessao } from './auth/sessao';
 import especiesRoutes from './routes/especies';
 import racasRoutes from './routes/racas';
 import pastosRoutes from './routes/pastos';
@@ -21,6 +21,8 @@ import agrupamentosRoutes from './routes/agrupamentos';
 import cadeiasRoutes from './routes/cadeias';
 import despesasRoutes from './routes/despesas';
 import colmeiasRoutes from './routes/colmeias';
+import insumosRoutes from './routes/insumos';
+import funcionariosRoutes from './routes/funcionarios';
 
 dotenv.config();
 
@@ -61,6 +63,8 @@ app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
 app.use('/api/cadeias', cadeiasRoutes(prisma));
 app.use('/api/despesas', despesasRoutes(prisma));
 app.use('/api/colmeias', colmeiasRoutes(prisma));
+app.use('/api/insumos', insumosRoutes(prisma));
+app.use('/api/funcionarios', exigirGestor, funcionariosRoutes(prisma));
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR

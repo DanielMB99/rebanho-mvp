@@ -4,11 +4,11 @@
 // LANÇAMENTO DE DESPESA, COM CONFERÊNCIA DO RATEIO ANTES DE GRAVAR
 // ==========================================
 import { useState } from 'react';
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { pedir } from '@/utils/api';
 import { formatarReais, somarReais } from '@/utils/custos';
 import { hojeLocal } from '@/utils/datas';
-import DestinoDespesa, { Destino, destinoNovo } from './DestinoDespesa';
+import EditorDestinos, { Destinos, destinosNovos, destinosParaApi } from './EditorDestinos';
 
 const campo = 'w-full border border-gray-300 rounded-lg p-2 text-sm text-gray-900 bg-white';
 const rotulo = 'block text-xs font-semibold text-gray-600 uppercase mb-1';
@@ -27,8 +27,7 @@ export default function FormularioDespesa({
   const [descricao, setDescricao] = useState('');
   const [data, setData] = useState(hojeLocal);
   const [valor, setValor] = useState('');
-  const [geral, setGeral] = useState(false);
-  const [destinos, setDestinos] = useState<Destino[]>(() => [destinoNovo()]);
+  const [destinos, setDestinos] = useState<Destinos>(destinosNovos);
   const [parcelas, setParcelas] = useState<any[] | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -39,10 +38,6 @@ export default function FormularioDespesa({
     setParcelas(null);
     setErro('');
   };
-  const mudarDestino = (chave: string, mudanca: Partial<Destino>) =>
-    mudar(() => setDestinos((ds) => ds.map((d) => (d.chave === chave ? { ...d, ...mudanca } : d))));
-
-  const distribuido = somarReais(destinos.map((d) => d.valor));
 
   const enviar = async (caminho: string) => {
     setErro('');
@@ -52,16 +47,7 @@ export default function FormularioDespesa({
         descricao,
         data,
         valor,
-        destinos: geral
-          ? []
-          : destinos.map((d) => ({
-              itemId: d.itemId,
-              valor: destinos.length === 1 ? valor : d.valor,
-              alvo: d.alvo,
-              alvoId: d.alvoId,
-              rateio: d.rateio,
-              informado: d.informado,
-            })),
+        destinos: destinosParaApi(destinos, valor),
       });
     } catch (e: any) {
       setErro(e.message);
@@ -99,45 +85,12 @@ export default function FormularioDespesa({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-6 text-sm text-gray-800">
-        <label className="flex items-center gap-2">
-          <input type="radio" name="tipo" checked={!geral} onChange={() => mudar(() => setGeral(false))} />
-          Custo de uma ou mais cadeias
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="tipo" checked={geral} onChange={() => mudar(() => setGeral(true))} />
-          Gasto geral da fazenda (entra uma vez, no fechamento)
-        </label>
-      </div>
-
-      {!geral && (
-        <div className="space-y-3">
-          {destinos.map((d) => (
-            <DestinoDespesa
-              key={d.chave}
-              destino={d}
-              cadeias={cadeias}
-              unico={destinos.length === 1}
-              onMudar={(m) => mudarDestino(d.chave, m)}
-              onRemover={() => mudar(() => setDestinos(destinos.filter((x) => x.chave !== d.chave)))}
-            />
-          ))}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              className="text-sm text-[#1b4332] font-medium flex items-center gap-1"
-              onClick={() => mudar(() => setDestinos([...destinos, destinoNovo()]))}
-            >
-              <Plus size={16} /> Dividir com outra cadeia
-            </button>
-            {destinos.length > 1 && (
-              <p className={`text-sm ${distribuido === Number(valor) ? 'text-gray-600' : 'text-amber-700 font-medium'}`}>
-                Distribuído: {formatarReais(distribuido)} de {formatarReais(valor || 0)}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      <EditorDestinos
+        destinos={destinos}
+        cadeias={cadeias}
+        total={valor}
+        onMudar={(d) => mudar(() => setDestinos(d))}
+      />
 
       {erro && (
         <div role="alert" className="bg-red-50 text-red-700 p-3 rounded-lg text-sm font-medium border border-red-200 flex items-center gap-2">

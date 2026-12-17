@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx --test src/custos/rateio.test.ts src/colmeias/saude.test.ts"
+    "test": "tsx --test src/custos/rateio.test.ts src/custos/estoque.test.ts src/colmeias/saude.test.ts"
   },
   "keywords": [],
   "author": "",

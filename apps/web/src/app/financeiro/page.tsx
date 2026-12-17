@@ -12,6 +12,12 @@ import { formatarReais, somarReais } from '@/utils/custos';
 import { formatarData, hojeLocal } from '@/utils/datas';
 import FormularioDespesa, { TabelaParcelas } from './FormularioDespesa';
 
+// Despesas geradas por outro módulo são desfeitas lá
+const ORIGENS: Record<string, { texto: string; href: string }> = {
+  INSUMO: { texto: 'Veio dos insumos', href: '/insumos' },
+  PAGAMENTO: { texto: 'Veio dos pagamentos', href: '/funcionarios' },
+};
+
 export default function FinanceiroPage() {
   const [mes, setMes] = useState(() => hojeLocal().slice(0, 7));
   const [despesas, setDespesas] = useState<any[]>([]);
@@ -148,7 +154,14 @@ export default function FinanceiroPage() {
               <Fragment key={d.id}>
                 <tr>
                   <td className="p-3 align-top">{formatarData(d.data)}</td>
-                  <td className="p-3 align-top font-medium">{d.descricao}</td>
+                  <td className="p-3 align-top font-medium">
+                    {d.descricao}
+                    {ORIGENS[d.origem] && d.id !== 'folha' && (
+                      <Link href={ORIGENS[d.origem].href} className="block text-xs font-normal text-gray-500 underline">
+                        {ORIGENS[d.origem].texto}
+                      </Link>
+                    )}
+                  </td>
                   <td className="p-3 align-top">
                     {d.destinos.map((x: any, i: number) => (
                       <p key={i}>
@@ -161,12 +174,17 @@ export default function FinanceiroPage() {
                   <td className="p-3 align-top text-right font-bold">{formatarReais(d.valor)}</td>
                   <td className="p-3 align-top">
                     <div className="flex justify-end gap-3">
-                      <button type="button" onClick={() => alternarDetalhe(d.id)} className="text-[#1b4332] font-medium">
-                        {aberta?.id === d.id ? 'Fechar' : 'Ver rateio'}
-                      </button>
-                      <button type="button" aria-label={`Excluir ${d.descricao}`} onClick={() => excluir(d)} className="text-gray-400 hover:text-red-600">
-                        <Trash2 size={16} />
-                      </button>
+                      {/* A folha vem somada, sem detalhe, para quem não é gestor */}
+                      {d.id !== 'folha' && (
+                        <button type="button" onClick={() => alternarDetalhe(d.id)} className="text-[#1b4332] font-medium">
+                          {aberta?.id === d.id ? 'Fechar' : 'Ver rateio'}
+                        </button>
+                      )}
+                      {d.origem === 'MANUAL' && (
+                        <button type="button" aria-label={`Excluir ${d.descricao}`} onClick={() => excluir(d)} className="text-gray-400 hover:text-red-600">
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

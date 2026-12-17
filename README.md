@@ -1,6 +1,6 @@
 # Agrologix (rebanho-mvp)
 
-MVP de gestão de agronegócio. Hoje cobre o rebanho: animais, pastos, espécies, dashboards, usuários e dados da fazenda.
+MVP de gestão de agronegócio. Hoje cobre o rebanho (animais, pastos, espécies, dashboards), os custos por produto, o estoque de insumos, os pagamentos de funcionários, os usuários e os dados da fazenda.
 
 ## Como rodar
 
@@ -56,7 +56,7 @@ docker compose run --rm --no-deps migrate node_modules/.bin/prisma migrate resol
 ## Acesso
 
 - **Sessão:** dura 7 dias, em cookie `httpOnly`. O banco guarda só o hash do token.
-- **Permissões:** só `ADMIN` gerencia usuários. `GERENTE` e `OPERADOR` acessam todo o resto, por enquanto sem diferença entre eles.
+- **Permissões:** só `ADMIN` gerencia usuários. Só `ADMIN` e `GERENTE` veem funcionários e pagamentos. Para o `OPERADOR`, a folha do mês aparece nas despesas em uma linha, sem nomes; com um único pagamento no mês, o total ainda revela o valor dele.
 - **Rotas novas na API:** ficam depois de `exigirSessao` em `apps/api/src/server.ts`, para já nascerem fechadas.
 - **Páginas do servidor no Next:** usam `buscarNoServidor` (`apps/web/src/utils/apiServidor.ts`), que repassa a sessão.
 - **Senha esquecida:** gera uma nova e mostra no terminal:
@@ -95,7 +95,17 @@ docker compose run --rm api node_modules/.bin/tsx src/auth/redefinirSenha.ts ema
 - **Pasto vazio:** o custo vai para todos os animais da espécie da cadeia; se não houver nenhum, vira gasto geral.
 - **Produção própria** (ex.: silagem): não é lançada como despesa, porque o custo já está na cadeia que a produz.
 
-O cálculo fica em `apps/api/src/custos/rateio.ts`, com testes:
+## Regras de insumos e pagamentos
+
+- **Compra:** aumenta a quantidade e o valor em estoque. Ainda não é custo.
+- **Aplicação:** sai do estoque e gera uma despesa, com as mesmas cadeias e rateios. O custo é a média ponderada (valor ÷ quantidade em estoque) no momento do registro, não na data informada.
+- **Divisão:** uma aplicação divide a quantidade entre as cadeias; o valor de cada uma sai do custo médio. Não há rateio `MANUAL`: use `POR_CONSUMO`.
+- **Estoque negativo:** não existe. Movimentos do mesmo insumo são registrados um de cada vez.
+- **Desfazer:** a aplicação devolve quantidade e valor ao estoque. A compra só pode ser desfeita se não houver aplicação depois dela. A despesa gerada só sai pela origem, nunca pela tela de despesas.
+- **Pagamento:** salário, encargos, benefícios e outros. Há no máximo um por funcionário e mês. Entra no último dia da competência (ou hoje, no mês corrente) e, sem cadeia informada, é gasto geral.
+- **Sem estoque:** energia, água e serviços são lançados como despesa.
+
+Os cálculos ficam em `apps/api/src/custos/` (`rateio.ts` e `estoque.ts`), com testes:
 
 ```bash
 docker compose run --rm --no-deps api npm test
@@ -111,7 +121,7 @@ Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-b
 apps/api/src/routes/    rotas REST
 apps/api/src/auth/      sessão, permissões e redefinição de senha
 apps/api/src/colmeias/  regras de saúde da rainha e da colmeia
-apps/api/src/custos/    rateio e lançamento de despesas
+apps/api/src/custos/    rateio, estoque e lançamento de despesas
 apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
 apps/web/src/components/
@@ -125,10 +135,12 @@ apps/web/src/components/
 | Pesagens, lotes, ciclos, registro em grupo, compra do animal | Implementado |
 | Espécies, raças, categorias, formulário por espécie | Implementado |
 | Fazenda, usuários, unidades de medida | Implementado |
-| Lixeira de animais e pastos | Implementado; nada é apagado automaticamente, para preservar o histórico de custos |
+| Lixeira de animais, pastos, insumos e funcionários | Implementado; nada é apagado automaticamente, para preservar o histórico de custos |
 | Login | Implementado |
-| Permissões por papel | Só para a gestão de usuários |
+| Permissões por papel | Usuários (`ADMIN`); funcionários e pagamentos (`ADMIN` e `GERENTE`) |
 | Colmeias, rainhas e revisões | Implementado |
 | Sanidade das demais espécies, genealogia, financeiro por espécie | Tela "em breve" |
 | Cadeias de insumos, despesas e rateio | Implementado |
-| Plantação, maquinário, receitas, funcionários | Tabela no banco e tela "em breve", sem API |
+| Insumos, estoque e aplicação | Implementado; alerta de validade pendente |
+| Funcionários e pagamentos | Implementado |
+| Plantação, maquinário, receitas | Tabela no banco e tela "em breve", sem API |
