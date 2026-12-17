@@ -9,6 +9,8 @@ import {
   calcularStatusSanitario,
   calcularPesoMedioPorEspecie,
   calcularCategorias,
+  calcularPesos,
+  cabecasPorPasto,
 } from './dashboardHelpers';
 
 export default function dashboardRoutes(prisma: PrismaClient) {
@@ -46,11 +48,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       });
 
       // Peso médio geral (do filtro) — ignora nulos/zeros
-      const pesoAgg = await prisma.animal.aggregate({
-        where: { ...filtroAnimal, peso: { gt: 0 } },
-        _avg: { peso: true },
-      });
-      const pesoMedio = pesoAgg._avg.peso ? parseFloat(pesoAgg._avg.peso.toFixed(1)) : null;
+      const { pesoMedio } = await calcularPesos(prisma, filtroAnimal);
 
       res.json({
         ...contadores,
@@ -93,13 +91,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       const statusSanitario = await calcularStatusSanitario(prisma, filtroAnimal);
 
       // Peso médio e total da espécie — ignora nulos/zeros
-      const pesoAgg = await prisma.animal.aggregate({
-        where: { ...filtroAnimal, peso: { gt: 0 } },
-        _avg: { peso: true },
-        _sum: { peso: true },
-      });
-      const pesoMedio = pesoAgg._avg.peso ? parseFloat(pesoAgg._avg.peso.toFixed(1)) : null;
-      const pesoTotal = pesoAgg._sum.peso ? parseFloat(pesoAgg._sum.peso.toFixed(1)) : 0;
+      const { pesoMedio, pesoTotal } = await calcularPesos(prisma, filtroAnimal);
 
       res.json({
         ...contadores,
@@ -140,13 +132,12 @@ export default function dashboardRoutes(prisma: PrismaClient) {
       // Top 5 pastos mais ocupados
       const pastosComContagem = await prisma.pasto.findMany({
         where: { deletado: false, status: 'ATIVO' },
-        include: {
-          _count: { select: { animais: { where: { deletado: false } } } },
-        },
+        select: { id: true, nome: true },
       });
+      const cabecas = await cabecasPorPasto(prisma);
 
       const topPastos = pastosComContagem
-        .map((p) => ({ nome: p.nome, valor: p._count.animais }))
+        .map((p) => ({ nome: p.nome, valor: cabecas.get(p.id) ?? 0 }))
         .sort((a, b) => b.valor - a.valor)
         .slice(0, 5);
 

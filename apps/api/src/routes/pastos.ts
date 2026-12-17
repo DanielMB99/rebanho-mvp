@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { calcularStatusPasto } from './utils';
+import { cabecasPorPasto } from './dashboardHelpers';
 
 // ==========================================
 // FINALIDADES VÁLIDAS
@@ -46,10 +47,11 @@ export default function pastosRoutes(prisma: PrismaClient) {
         where,
         include: {
           especies: true,
-          _count: { select: { animais: { where: { deletado: false } } } },
         },
       });
-      res.json(pastos);
+      // Conta cabeças, não registros: um grupo vale pela sua quantidade
+      const cabecas = await cabecasPorPasto(prisma);
+      res.json(pastos.map((p) => ({ ...p, _count: { animais: cabecas.get(p.id) ?? 0 } })));
     } catch (error) {
       console.error('Erro ao listar pastos:', error);
       res.json([]);

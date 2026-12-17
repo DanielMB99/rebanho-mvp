@@ -21,6 +21,7 @@ model Especie {
   icone            String?
   ordem            Int         @default(0)   // <-- NOVO: ordem de exibição (abas e cards)
   formularioConfig Json?
+  registroPadrao   String      @default("INDIVIDUAL") // INDIVIDUAL ou GRUPO
   createdAt        DateTime    @default(now())
   deletado         Boolean     @default(false)
   deletadoEm       DateTime?
@@ -29,6 +30,8 @@ model Especie {
   racas            Raca[]
   categorias       Categoria[]
   pastos           Pasto[]     @relation("PastoEspecies")
+  lotes            Lote[]
+  ciclos           Ciclo[]
 }
 
 // Tabela de Raças (Vinculada a uma Espécie)
@@ -106,6 +109,15 @@ model Animal {
   maeBrinco        String?
   fotoUrl          String?
 
+  // INDIVIDUAL: um animal identificado. GRUPO: várias cabeças (galpão, tanque)
+  // ou colmeias em um só registro. Em GRUPO, "peso" é o peso médio por cabeça.
+  registro         String    @default("INDIVIDUAL")
+  quantidade       Int       @default(1)
+
+  // Compra (valor total pago pelo registro). Vazio para nascido na fazenda.
+  dataCompra       DateTime? @db.Date
+  valorCompra      Decimal?  @db.Decimal(14, 2)
+
   // NOVO: campos personalizados do formularioConfig (custom_*)
   dadosExtras      Json?
 
@@ -123,6 +135,61 @@ model Animal {
 
   pastoId          String?
   pasto            Pasto?    @relation(fields: [pastoId], references: [id])
+
+  loteId           String?
+  lote             Lote?     @relation(fields: [loteId], references: [id])
+
+  cicloId          String?
+  ciclo            Ciclo?    @relation(fields: [cicloId], references: [id])
+
+  pesagens         Pesagem[]
+}
+
+// Histórico de peso. Animal.peso e Animal.dataUltimaPesagem repetem a mais recente.
+model Pesagem {
+  id          String    @id @default(cuid())
+  animalId    String
+  animal      Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  data        DateTime  @db.Date
+  peso        Float
+  observacao  String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([animalId, data])
+}
+
+// Agrupamento de manejo. Um animal está em no máximo um lote por vez.
+model Lote {
+  id          String    @id @default(cuid())
+  nome        String
+  descricao   String?
+  especieId   String
+  especie     Especie   @relation(fields: [especieId], references: [id])
+  inicio      DateTime  @db.Date
+  fim         DateTime? @db.Date // preenchido = encerrado
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  animais     Animal[]
+}
+
+// Ciclo de produção (engorda, lactação, postura...). Um por animal de cada vez.
+model Ciclo {
+  id          String    @id @default(cuid())
+  nome        String
+  descricao   String?
+  especieId   String
+  especie     Especie   @relation(fields: [especieId], references: [id])
+  inicio      DateTime  @db.Date
+  fim         DateTime? @db.Date // preenchido = encerrado
+  createdAt   DateTime  @default(now())
+
+  deletado    Boolean   @default(false)
+  deletadoEm  DateTime?
+
+  animais     Animal[]
 }
 
 // ==========================================

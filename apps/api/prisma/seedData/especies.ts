@@ -93,6 +93,7 @@ export const especies = [
     racas: ['APIS MELLIFERA', 'JANDAÍRA', 'URUÇU', 'MANDAÇAIA', 'TIÚBA'],
     categorias: ['COLMEIA', 'ENXAME', 'RAINHA', 'NINHO'],
     formularioConfig: formularioAbelhas,
+    registroPadrao: 'GRUPO', // cada registro é uma ou mais colmeias
     nomes: ['DOCE MEL', 'JANDAÍRA', 'URUÇU', 'FLOR', 'MELADO', 'CERA', 'PÓLEN', 'RAINHA', 'ZUMBIDO', 'COLMÉIA'],
     qtdAnimais: 12,
     pesoMin: 0.1, pesoMax: 2,

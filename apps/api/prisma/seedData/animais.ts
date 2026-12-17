@@ -16,6 +16,8 @@ const situacoesAnimais = [
   { situacao: 'TRANSFERIDO', status: 'INATIVO' },
 ];
 
+const DATA_PESAGEM = new Date('2026-12-01');
+
 // Categorias que só existem para um sexo; nas demais o sexo é sorteado
 const SEXO_POR_CATEGORIA: Record<string, string> = {
   MATRIZ: 'FEMEA',
@@ -67,6 +69,9 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
           nome: nome.toUpperCase(),
           sexo: SEXO_POR_CATEGORIA[categoria] ?? escolher(['MACHO', 'FEMEA']),
           peso,
+          dataUltimaPesagem: DATA_PESAGEM,
+          pesagens: { create: { data: DATA_PESAGEM, peso } },
+          registro: esp.registroPadrao ?? 'INDIVIDUAL',
           especieId: esp.id,
           racaId: `${esp.id}_${raca}`,
           categoriaId: `${esp.id}_${categoria}`,
@@ -90,6 +95,8 @@ export async function criarAnimais(prisma: any, especies: any[], pastosBase: any
       nome: 'LULU',
       sexo: 'FEMEA',
       peso: 150,
+      dataUltimaPesagem: DATA_PESAGEM,
+      pesagens: { create: { data: DATA_PESAGEM, peso: 150 } },
       especieId: 'BOVINO',
       racaId: 'BOVINO_GIR',
       categoriaId: 'BOVINO_BRU',
