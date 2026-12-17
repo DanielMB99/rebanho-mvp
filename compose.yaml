@@ -18,11 +18,11 @@ services:
       timeout: 3s
       retries: 20
 
-  # Aplica o schema.prisma no banco e termina
+  # Aplica as migrations pendentes e termina
   migrate:
     image: rebanho-mvp-api
     build: ./apps/api
-    command: ["node_modules/.bin/prisma", "db", "push"]
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     environment: &api-env
       DATABASE_URL: postgresql://${POSTGRES_USER:-agrologix}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-agrologix}
       TZ: ${TZ:-America/Sao_Paulo}
