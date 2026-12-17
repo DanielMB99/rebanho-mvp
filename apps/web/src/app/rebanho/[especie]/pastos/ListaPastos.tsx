@@ -4,246 +4,160 @@
 // IMPORTAÇÕES
 // ==========================================
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { LayoutGrid, List } from 'lucide-react';
+import FormularioCadastroPasto from './FormularioCadastroPasto';
 import TabelaPastos from './TabelaPastos';
 import CardPastos from './CardPastos';
 import CardPastosAcoes from './CardPastosAcoes';
-import FormularioCadastroPasto from './FormularioCadastroPasto';
 
 // ==========================================
-// TIPOS
+// COMPONENTE PRINCIPAL (CONTAINER)
 // ==========================================
-type ListaPastosProps = {
-  pastosIniciais: any[];
-  especies: any[];
-  especieAtual: string;
-};
-
-// ==========================================
-// COMPONENTE
-// ==========================================
-export default function ListaPastos({
-  pastosIniciais,
-  especies,
-  especieAtual,
-}: ListaPastosProps) {
-  const [pastos, setPastos] = useState<any[]>(pastosIniciais || []);
-  const [modo, setModo] = useState<'tabela' | 'cards'>('tabela');
-  const [pastoSelecionado, setPastoSelecionado] = useState<any | null>(null);
+export default function ListaPastos({ 
+  pastosIniciais, especies, especieAtual 
+}: { 
+  pastosIniciais: any[]; especies: any[]; especieAtual: string;
+}) {
+  const [pastos, setPastos] = useState(pastosIniciais);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [pastoEditando, setPastoEditando] = useState<any | null>(null);
-  const [selecionados, setSelecionados] = useState<string[]>([]);
-  const [mensagem, setMensagem] = useState({ texto: '', tipo: '' });
+  const [pastoSelecionado, setPastoSelecionado] = useState<any | null>(null);
+  const [modoVisualizacao, setModoVisualizacao] = useState<'lista' | 'cards'>('lista');
 
   // ==========================================
-  // RECARREGAR PASTOS
+  // UNIDADE DE ÁREA DA ESPÉCIE
   // ==========================================
-  const recarregar = async () => {
-    try {
-      const res = await fetch(
-        `http://127.0.0.1:3333/api/pastos?especie=${especieAtual}`,
-        { cache: 'no-store' }
-      );
-      if (res.ok) setPastos(await res.json());
-    } catch {
-      // silencioso
-    }
+  const especieObj = especies.find((e: any) => e.id === especieAtual);
+  const unidadeAreaEspecie = especieObj?.unidadeArea || null;
+
+  // ==========================================
+  // FUNÇÕES DE APOIO
+  // ==========================================
+  const atualizarLista = async () => {
+    const res = await fetch(`http://127.0.0.1:3333/api/pastos?especie=${especieAtual}`);
+    if (res.ok) setPastos(await res.json());
   };
 
-  // ==========================================
-  // SELEÇÃO EM MASSA
-  // ==========================================
-  const toggleSelecao = (id: string) => {
-    if (selecionados.includes(id)) {
-      setSelecionados(selecionados.filter((item) => item !== id));
-    } else {
-      setSelecionados([...selecionados, id]);
-    }
+  const abrirNovoPasto = () => {
+    setPastoEditando(null);
+    setMostrarFormulario(true);
   };
 
-  const toggleTodos = () => {
-    if (selecionados.length === pastos.length) {
-      setSelecionados([]);
-    } else {
-      setSelecionados(pastos.map((p) => p.id));
-    }
+  const handleSalvar = () => {
+    setMostrarFormulario(false);
+    setPastoEditando(null);
+    atualizarLista();
   };
 
-  // ==========================================
-  // EXCLUIR EM MASSA
-  // ==========================================
-  const excluirSelecionados = async () => {
-    if (!confirm(`Enviar ${selecionados.length} pasto(s) para a lixeira? Os animais serão movidos para "sem pasto".`)) {
-      return;
-    }
-
-    try {
-      const res = await fetch('http://127.0.0.1:3333/api/pastos/excluir-massa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selecionados }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Erro ao excluir pastos.');
-      }
-
-      const data = await res.json().catch(() => ({}));
-      setSelecionados([]);
-      setMensagem({ texto: data.message || 'Pastos excluídos.', tipo: 'sucesso' });
-      recarregar();
-    } catch (error: any) {
-      setMensagem({ texto: error.message || 'Erro ao excluir pastos.', tipo: 'erro' });
-    }
-  };
-
-  // ==========================================
-  // EXCLUIR INDIVIDUAL
-  // ==========================================
-  const handleExcluir = async (pasto: any) => {
-    if (
-      !confirm(
-        `Deseja enviar o pasto ${pasto.nome} para a lixeira? Os animais serão movidos para "sem pasto".`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await fetch(`http://127.0.0.1:3333/api/pastos/${pasto.id}`, {
-        method: 'DELETE',
-      });
-
-      if (res.status === 204) {
-        setPastoSelecionado(null);
-        setMensagem({ texto: `Pasto ${pasto.nome} enviado para a lixeira.`, tipo: 'sucesso' });
-        recarregar();
-        return;
-      }
-
-      const data = await res.json().catch(() => ({}));
-      setMensagem({ texto: data.error || 'Erro ao excluir pasto.', tipo: 'erro' });
-    } catch {
-      setMensagem({ texto: 'Erro ao excluir pasto.', tipo: 'erro' });
-    }
-  };
-
-  // ==========================================
-  // EDITAR (abre o formulário em modal)
-  // ==========================================
   const handleEditar = (pasto: any) => {
     setPastoSelecionado(null);
     setPastoEditando(pasto);
+    setMostrarFormulario(true);
+  };
+
+  const handleExcluirPasto = async (pasto: any) => {
+    if (!confirm(`Tem certeza que deseja excluir o pasto "${pasto.nome}"?`)) return;
+
+    const res = await fetch(`http://127.0.0.1:3333/api/pastos/${pasto.id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setPastoSelecionado(null);
+      atualizarLista();
+    } else {
+      const data = await res.json();
+      alert(data.error || 'Erro ao excluir pasto.');
+    }
   };
 
   // ==========================================
   // RENDERIZAÇÃO
   // ==========================================
   return (
-    <div className="space-y-4">
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
 
-      {/* MENSAGEM */}
-      {mensagem.texto && (
-        <div
-          className={`p-3 rounded-lg text-sm font-medium border flex items-center justify-between gap-2 ${
-            mensagem.tipo === 'sucesso'
-              ? 'bg-green-50 text-green-800 border-green-200'
-              : 'bg-red-50 text-red-800 border-red-200'
-          }`}
-        >
-          <span>{mensagem.texto}</span>
-          <button onClick={() => setMensagem({ texto: '', tipo: '' })}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
+        {/* CABEÇALHO */}
+        <div className="p-4 border-b border-gray-200 bg-gray-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <h2 className="text-lg font-bold text-gray-800">Gestão de Pastos e Lotes</h2>
 
-      {/* ALTERNÂNCIA TABELA / CARDS */}
-      <div className="flex justify-end gap-2">
-        <button
-          onClick={() => setModo('tabela')}
-          className={`px-3 py-1.5 text-xs font-bold rounded ${
-            modo === 'tabela' ? 'bg-[#1b4332] text-white' : 'bg-gray-100 text-gray-700'
-          }`}
-        >
-          Tabela
-        </button>
-        <button
-          onClick={() => setModo('cards')}
-          className={`px-3 py-1.5 text-xs font-bold rounded ${
-            modo === 'cards' ? 'bg-[#1b4332] text-white' : 'bg-gray-100 text-gray-700'
-          }`}
-        >
-          Cards
-        </button>
-      </div>
+          <div className="flex flex-col items-end gap-2">
+            {/* BOTÃO PÍLULA LISTA / CARDS (verde) */}
+            <div className="flex bg-[#1b4332] rounded-lg p-1">
+              <button
+                onClick={() => setModoVisualizacao('lista')}
+                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                  modoVisualizacao === 'lista'
+                    ? 'bg-white text-[#1b4332] shadow-sm'
+                    : 'text-green-100 hover:text-white'
+                }`}
+              >
+                <List size={14} /> Lista
+              </button>
+              <button
+                onClick={() => setModoVisualizacao('cards')}
+                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                  modoVisualizacao === 'cards'
+                    ? 'bg-white text-[#1b4332] shadow-sm'
+                    : 'text-green-100 hover:text-white'
+                }`}
+              >
+                <LayoutGrid size={14} /> Cards
+              </button>
+            </div>
 
-      {/* LISTA */}
-      {modo === 'tabela' ? (
-        <TabelaPastos
-          pastos={pastos}
-          selecionados={selecionados}
-          onToggleSelecao={toggleSelecao}
-          onToggleTodos={toggleTodos}
-          onCliqueDuplo={(p) => setPastoSelecionado(p)}
-        />
-      ) : (
-        <CardPastos
-          pastos={pastos}
-          onCliqueDuplo={(p) => setPastoSelecionado(p)}
-        />
-      )}
-
-      {/* RODAPÉ DE EXCLUSÃO EM MASSA */}
-      {selecionados.length > 0 && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex justify-between items-center">
-          <span className="text-sm font-medium text-red-800">
-            {selecionados.length} pasto(s) selecionado(s)
-          </span>
-          <button
-            onClick={excluirSelecionados}
-            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-bold transition-colors"
-          >
-            Excluir Selecionados
-          </button>
-        </div>
-      )}
-
-      {/* CARD DE AÇÕES */}
-      {pastoSelecionado && (
-        <CardPastosAcoes
-          pasto={pastoSelecionado}
-          onFechar={() => setPastoSelecionado(null)}
-          onEditar={handleEditar}
-          onExcluir={handleExcluir}
-        />
-      )}
-
-      {/* MODAL DE EDIÇÃO */}
-      {pastoEditando && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="relative w-full max-w-3xl">
             <button
-              onClick={() => setPastoEditando(null)}
-              className="absolute top-3 right-3 text-gray-400 hover:text-gray-700 z-10"
+              onClick={abrirNovoPasto}
+              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm transition-colors font-medium"
             >
-              <X size={22} />
+              + Novo Pasto / Lote
             </button>
+          </div>
+        </div>
 
+        {/* FORMULÁRIO DE CADASTRO/EDIÇÃO */}
+        {mostrarFormulario && (
+          <div className="p-4 bg-gray-100 border-b border-gray-200">
             <FormularioCadastroPasto
               pasto={pastoEditando}
               especiesDisponiveis={especies}
-              onSalvar={() => {
-                setPastoEditando(null);
-                setMensagem({ texto: 'Pasto atualizado com sucesso!', tipo: 'sucesso' });
-                recarregar();
-              }}
-              onCancelar={() => setPastoEditando(null)}
+              unidadeAreaEspecie={unidadeAreaEspecie}
+              onSalvar={handleSalvar}
+              onCancelar={() => { setMostrarFormulario(false); setPastoEditando(null); }}
             />
           </div>
-        </div>
-      )}
+        )}
 
+        {/* VISUALIZAÇÃO: LISTA OU CARDS */}
+        {modoVisualizacao === 'lista' ? (
+          <TabelaPastos
+            pastos={pastos}
+            selecionados={[]}
+            onToggleSelecao={() => {}}
+            onToggleTodos={() => {}}
+            onCliqueDuplo={(pasto) => setPastoSelecionado(pasto)}
+            unidadeAreaEspecie={unidadeAreaEspecie}
+          />
+        ) : (
+          <div className="p-4">
+            <CardPastos
+              pastos={pastos}
+              onCliqueDuplo={(pasto) => setPastoSelecionado(pasto)}
+              unidadeAreaEspecie={unidadeAreaEspecie}
+            />
+          </div>
+        )}
+
+      </div>
+
+      {/* CARD DE AÇÕES (Modal) */}
+      {pastoSelecionado && (
+        <CardPastosAcoes
+          pasto={pastoSelecionado}
+          unidadeAreaEspecie={unidadeAreaEspecie}
+          onFechar={() => setPastoSelecionado(null)}
+          onEditar={handleEditar}
+          onExcluir={handleExcluirPasto}
+        />
+      )}
     </div>
   );
 }

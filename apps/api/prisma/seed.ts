@@ -5,9 +5,19 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import dotenv from 'dotenv';
 
+// Seeds base (seus arquivos atuais)
 import { especies } from './seedData/especies';
 import { pastosBase } from './seedData/pastos';
 import { criarAnimais } from './seedData/animais';
+
+// Novos seeds do módulo financeiro/insumos
+import { seedCiclos } from './seedData/ciclos';
+import { seedLotes } from './seedData/lotes';
+import { seedPesagens } from './seedData/pesagens';
+import { seedFuncionarios } from './seedData/funcionarios';
+import { seedInsumos } from './seedData/insumos';
+import { seedProducoes } from './seedData/producoes';
+import { seedReceitas } from './seedData/receitas';
 
 dotenv.config();
 
@@ -77,6 +87,15 @@ async function main() {
 
   // 4) Animais (delegado para seedData/animais.ts)
   await criarAnimais(prisma, especies, pastosBase);
+
+  // 5) Novos módulos (ordem importa: ciclos/lotes antes de aplicações)
+  await seedCiclos(prisma);
+  await seedLotes(prisma);
+  await seedPesagens(prisma);
+  await seedFuncionarios(prisma);
+  await seedInsumos(prisma);
+  await seedProducoes(prisma);
+  await seedReceitas(prisma);
 
   console.log('🌱 Seed finalizado com sucesso!');
 }

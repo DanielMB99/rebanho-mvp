@@ -25,6 +25,7 @@ type GraficoDonutProps = {
   nameKey?: string;
   tituloCentro?: React.ReactNode;
   tipoUnidade?: TipoUnidade;
+  unidadeEspecie?: string | null;
 };
 
 // ==========================================
@@ -36,8 +37,9 @@ export default function GraficoDonut({
   nameKey = 'especie',
   tituloCentro,
   tipoUnidade = 'numero',
+  unidadeEspecie,
 }: GraficoDonutProps) {
-  const { formatarArea, formatarPeso } = useUnidades();
+  const { formatarArea, formatarPeso, formatarAreaEspecie, formatarPesoEspecie } = useUnidades();
 
   // ==========================================
   // ESTADO VAZIO
@@ -58,8 +60,16 @@ export default function GraficoDonut({
     const numero = typeof valor === 'number' ? valor : Number(valor);
     if (Number.isNaN(numero)) return String(valor);
 
-    if (tipoUnidade === 'area') return formatarArea(numero);
-    if (tipoUnidade === 'peso') return formatarPeso(numero);
+    if (tipoUnidade === 'area') {
+      return unidadeEspecie
+        ? formatarAreaEspecie(numero, unidadeEspecie)
+        : formatarArea(numero);
+    }
+    if (tipoUnidade === 'peso') {
+      return unidadeEspecie
+        ? formatarPesoEspecie(numero, unidadeEspecie)
+        : formatarPeso(numero);
+    }
     return String(numero);
   };
 

@@ -205,12 +205,14 @@ export default function especiesRoutes(prisma: PrismaClient) {
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const { icone, formularioConfig, ordem } = req.body;
+      const { icone, formularioConfig, ordem, unidadePeso, unidadeArea } = req.body;
 
       const data: any = {};
-      if (icone !== undefined) data.icone = icone;
-      if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
-      if (ordem !== undefined) data.ordem = Number(ordem) || 0;
+        if (icone !== undefined) data.icone = icone;
+        if (formularioConfig !== undefined) data.formularioConfig = formularioConfig;
+        if (ordem !== undefined) data.ordem = Number(ordem) || 0;
+        if (unidadePeso !== undefined) data.unidadePeso = String(unidadePeso).toUpperCase();
+        if (unidadeArea !== undefined) data.unidadeArea = String(unidadeArea).toUpperCase();
 
       if (Object.keys(data).length === 0) {
         return res.status(400).json({ error: 'Nada para atualizar.' });

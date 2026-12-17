@@ -14,7 +14,8 @@ export const especies = [
     id: 'BOVINO',
     nome: 'BOVINO',
     racas: ['NELORE', 'ANGUS', 'GIR', 'GIROLANDO', 'BRANGUS', 'SIMENTAL'],
-    categorias: ['MATRIZ', 'TOURO', 'BEZERRO', 'BEZERRA', 'GARROTE', 'NOVILHA', 'BRU'],
+    // Categorias sem separar macho/fêmea; BRU é exclusiva do animal 0717
+    categorias: ['MATRIZ', 'TOURO', 'BEZERRO', 'GARROTE', 'NOVILHA', 'BRU'],
     formularioConfig: formularioBovino,
     nomes: ['TROVÃO', 'ESTRELA', 'MIMOSO', 'DAMA', 'BARONESA', 'VALENTE', 'DIAMANTE', 'PÉROLA', 'TEMPESTADE', 'LUA', 'CORONEL', 'XAVANTE', 'MELODIA', 'CAPITÃO', 'JURUBEBA', 'ITALIANA', 'GAVIÃO', 'SERENA', 'ZUMBI', 'AUSTRALIA', 'LULU'],
     qtdAnimais: 26,
@@ -25,7 +26,8 @@ export const especies = [
     id: 'SUINO',
     nome: 'SUINO',
     racas: ['LANDRACE', 'LARGE WHITE', 'DUROC', 'PIETRAIN', 'MOURO', 'HAMPSHIRE'],
-    categorias: ['MATRIZ', 'CACHAÇO', 'LEITÃO', 'LEITOA', 'TERMINAÇÃO', 'REPRODUTOR'],
+    // LEITÃO único (sem LEITOA)
+    categorias: ['MATRIZ', 'CACHAÇO', 'LEITÃO', 'TERMINAÇÃO', 'REPRODUTOR'],
     formularioConfig: formularioGenerico,
     nomes: ['PANCETA', 'LOMBO', 'TORRESMO', 'MOCOTÓ', 'BISTECA', 'COSTELA', 'PALETA', 'BACON', 'LINGUIÇA', 'PERNIL', 'TOSCANA', 'CROCANTE', 'FORMOSA', 'JAVALI', 'SAUDADE', 'COURO', 'FAROFA', 'QUENTÃO', 'MULETA', 'ROSCA'],
     qtdAnimais: 22,
@@ -36,7 +38,8 @@ export const especies = [
     id: 'CAPRINO',
     nome: 'CAPRINO',
     racas: ['BOER', 'SAANEN', 'ALPINA', 'TOGGENBURG', 'ANGLO-NUBIANA', 'MURCIANA'],
-    categorias: ['MATRIZ', 'REPRODUTOR', 'CABRITO', 'CABRITA', 'LACTANTE', 'DESMAMADO'],
+    // CABRITO único (sem CABRITA)
+    categorias: ['MATRIZ', 'REPRODUTOR', 'CABRITO', 'LACTANTE', 'DESMAMADO'],
     formularioConfig: formularioGenerico,
     nomes: ['BANDEIRA', 'CABRITA', 'NUVEM', 'PEDRINHO', 'TREVO', 'ALECRIM', 'PITANGA', 'JUREMA', 'CORUJA', 'BENTO', 'FUBÁ', 'MANDACARU', 'SERTÃO', 'AZALEIA', 'TIJUCA', 'ARIRANHA', 'CAJU', 'MORENA'],
     qtdAnimais: 18,
@@ -47,7 +50,8 @@ export const especies = [
     id: 'OVINO',
     nome: 'OVINO',
     racas: ['SANTA INÊS', 'DORPER', 'TEXEL', 'CORRIEDALE', 'ILE DE FRANCE', 'MORADA NOVA'],
-    categorias: ['MATRIZ', 'REPRODUTOR', 'CORDEIRO', 'CORDEIRA', 'LACTANTE', 'CARNIÇÃO'],
+    // CORDEIRO único (sem CORDEIRA)
+    categorias: ['MATRIZ', 'REPRODUTOR', 'CORDEIRO', 'LACTANTE', 'CARNIÇÃO'],
     formularioConfig: formularioGenerico,
     nomes: ['NUVEM', 'ALGODÃO', 'SEDA', 'COTTON', 'MANTEIGA', 'CHIPS', 'BRANQUINHO', 'PIPOCA', 'LÃ', 'TRICÔ', 'NEVE', 'SONHO', 'CRISTAL', 'PAÇOCA', 'MARIA MOLE', 'FARINHA', 'RABIOLA', 'SUAVE'],
     qtdAnimais: 20,
@@ -58,7 +62,8 @@ export const especies = [
     id: 'EQUINO',
     nome: 'EQUINO',
     racas: ['MANGALARGA MARCHADOR', 'CRIOULO', 'QUARTO DE MILHA', 'ÁRABE', 'PAINT HORSE', 'CAMPOLINO'],
-    categorias: ['EGUA', 'GARANHÃO', 'POTRO', 'POTRA', 'CAVALO DE TRABALHO', 'MONTARIA'],
+    // POTRO único (sem POTRA)
+    categorias: ['EGUA', 'GARANHÃO', 'POTRO', 'CAVALO DE TRABALHO', 'MONTARIA'],
     formularioConfig: formularioGenerico,
     nomes: ['TROVADOR', 'TEMPESTADE', 'FOGO', 'RELÂMPAGO', 'VENTANIA', 'JAZZ', 'PANTERA', 'TITÃ', 'XERIFE', 'PERIGOSA', 'MARCOS', 'DANDARA', 'GAÚCHO', 'MALACARA', 'MONTANHA', 'PÉ ROXO', 'FAÍSCA', 'ALAZÃO', 'VIOLETA'],
     qtdAnimais: 14,

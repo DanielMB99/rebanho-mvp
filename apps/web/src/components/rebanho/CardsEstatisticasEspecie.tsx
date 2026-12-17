@@ -20,8 +20,7 @@ import {
   ChevronUp,
   ChevronDown,
 } from 'lucide-react';
-import AreaFormatada from '../AreaFormatada';
-import PesoFormatado from '../PesoFormatado';
+import { useUnidades } from '../../contexts/UnidadesContext';
 
 // ==========================================
 // TIPOS
@@ -43,13 +42,20 @@ type DadosEspecie = {
 
 type CardsEstatisticasEspecieProps = {
   dados: DadosEspecie;
+  unidadePeso?: string | null;
+  unidadeArea?: string | null;
 };
 
 // ==========================================
 // COMPONENTE
 // ==========================================
-export default function CardsEstatisticasEspecie({ dados }: CardsEstatisticasEspecieProps) {
+export default function CardsEstatisticasEspecie({
+  dados,
+  unidadePeso,
+  unidadeArea,
+}: CardsEstatisticasEspecieProps) {
   const [pagina, setPagina] = useState(0);
+  const { formatarAreaEspecie, formatarPesoEspecie } = useUnidades();
 
   // ------------------------------------------
   // CÁLCULOS DERIVADOS
@@ -81,7 +87,7 @@ export default function CardsEstatisticasEspecie({ dados }: CardsEstatisticasEsp
     },
     {
       titulo: 'Área Ocupada',
-      valor: <AreaFormatada areaHa={dados.areaOcupada} />,
+      valor: formatarAreaEspecie(dados.areaOcupada, unidadeArea),
       subtitulo: 'Soma de pastos ativos',
       Icone: Tractor,
       borda: 'border-green-500',
@@ -187,11 +193,9 @@ export default function CardsEstatisticasEspecie({ dados }: CardsEstatisticasEsp
     {
       titulo: 'Peso Médio',
       valor:
-        dados.pesoMedio !== null && dados.pesoMedio !== undefined ? (
-          <PesoFormatado pesoKg={dados.pesoMedio} />
-        ) : (
-          '-'
-        ),
+        dados.pesoMedio !== null && dados.pesoMedio !== undefined
+          ? formatarPesoEspecie(dados.pesoMedio, unidadePeso)
+          : '-',
       subtitulo: 'Média da espécie',
       Icone: TrendingUp,
       borda: 'border-purple-500',
@@ -247,9 +251,7 @@ export default function CardsEstatisticasEspecie({ dados }: CardsEstatisticasEsp
 
   return (
     <div className="relative pr-10">
-      {/* ==========================================
-          SETAS (pílula verde, à direita, cima/baixo)
-          ========================================== */}
+      {/* SETAS */}
       <div className="absolute right-0 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-2">
         <button
           onClick={subir}
@@ -267,9 +269,7 @@ export default function CardsEstatisticasEspecie({ dados }: CardsEstatisticasEsp
         </button>
       </div>
 
-      {/* ==========================================
-          GRID DE 4 CARDS VISÍVEIS (altura padronizada)
-          ========================================== */}
+      {/* GRID DE 4 CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cardsVisiveis.map((card, i) => (
           <div

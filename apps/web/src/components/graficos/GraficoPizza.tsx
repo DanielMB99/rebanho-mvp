@@ -21,6 +21,7 @@ type GraficoPizzaProps = {
   dados: any[];
   dataKey?: string;
   nameKey?: string;
+  unidadeEspecie?: string | null;
 };
 
 // ==========================================
@@ -30,8 +31,9 @@ export default function GraficoPizza({
   dados,
   dataKey = 'area',
   nameKey = 'especie',
+  unidadeEspecie,
 }: GraficoPizzaProps) {
-  const { formatarArea } = useUnidades();
+  const { formatarArea, formatarAreaEspecie } = useUnidades();
 
   // ==========================================
   // ESTADO VAZIO
@@ -52,7 +54,9 @@ export default function GraficoPizza({
     if (valor === null || valor === undefined) return '-';
     const numero = typeof valor === 'number' ? valor : Number(valor);
     if (Number.isNaN(numero)) return String(valor);
-    return formatarArea(numero);
+    return unidadeEspecie
+      ? formatarAreaEspecie(numero, unidadeEspecie)
+      : formatarArea(numero);
   };
 
   // ==========================================

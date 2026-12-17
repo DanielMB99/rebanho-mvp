@@ -33,6 +33,38 @@ export default function animaisRoutes(prisma: PrismaClient) {
   const router = Router();
 
   // ==========================================
+  // ROTAS DA LIXEIRA (DEVEM VIR ANTES DE /:id)
+  // ==========================================
+  // Motivo: o Express captura "lixeira" como se fosse um :id
+  // se estas rotas estiverem depois de GET /:id.
+
+  // Lista animais deletados (lixeira)
+  router.get('/lixeira/animais', async (req, res) => {
+    try {
+      const animais = await prisma.animal.findMany({
+        where: { deletado: true },
+        include: { especie: true },
+      });
+      res.json(animais);
+    } catch {
+      res.json([]);
+    }
+  });
+
+  // Restaura um animal da lixeira
+  router.put('/lixeira/animais/:id/restaurar', async (req, res) => {
+    try {
+      await prisma.animal.update({
+        where: { id: req.params.id },
+        data: { deletado: false, deletadoEm: null },
+      });
+      res.json({ message: 'Animal restaurado.' });
+    } catch {
+      res.status(500).json({ error: 'Erro ao restaurar.' });
+    }
+  });
+
+  // ==========================================
   // ROTAS DE LEITURA (GET)
   // ==========================================
 
@@ -227,7 +259,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTAS DE EXCLUSÃO E MOVIMENTAÇÃO (DELETE E POST)
+  // ROTAS DE EXCLUSÃO E MOVIMENTAÇÃO
   // ==========================================
 
   // Move o animal para a lixeira (Soft Delete)
@@ -243,9 +275,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
     }
   });
 
-  // ==========================================
-  // MOVE ANIMAIS EM MASSA PARA OUTRO PASTO
-  // ==========================================
+  // Move animais em massa para outro pasto
   router.post('/mover', async (req, res) => {
     try {
       const { animaisIds, pastoDestinoId } = req.body;
@@ -288,33 +318,6 @@ export default function animaisRoutes(prisma: PrismaClient) {
     } catch (error) {
       console.error('Erro ao mover animais:', error);
       res.status(500).json({ error: 'Erro ao mover animais.' });
-    }
-  });
-
-  // ==========================================
-  // ROTAS DA LIXEIRA
-  // ==========================================
-  router.get('/lixeira/animais', async (req, res) => {
-    try {
-      const animais = await prisma.animal.findMany({
-        where: { deletado: true },
-        include: { especie: true },
-      });
-      res.json(animais);
-    } catch {
-      res.json([]);
-    }
-  });
-
-  router.put('/lixeira/animais/:id/restaurar', async (req, res) => {
-    try {
-      await prisma.animal.update({
-        where: { id: req.params.id },
-        data: { deletado: false, deletadoEm: null },
-      });
-      res.json({ message: 'Animal restaurado.' });
-    } catch {
-      res.status(500).json({ error: 'Erro ao restaurar.' });
     }
   });
 

@@ -33,9 +33,13 @@ export default function dashboardRoutes(prisma: PrismaClient) {
 
       const pastosAtivos = await prisma.pasto.findMany({
         where: filtroPasto,
-        select: { hectares: true },
+        select: { hectares: true, especies: { select: { id: true } } },
       });
-      const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
+      // Área proporcional: pasto multicultura divide a área entre as espécies
+      const areaOcupada = pastosAtivos.reduce((acc, p) => {
+        const n = (p.especies || []).length || 1;
+        return acc + p.hectares / n;
+      }, 0);
       const taxaLotacao =
         areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
 
@@ -83,9 +87,13 @@ export default function dashboardRoutes(prisma: PrismaClient) {
           deletado: false,
           especies: { some: { id: especie } },
         },
-        select: { hectares: true },
+        select: { hectares: true, especies: { select: { id: true } } },
       });
-      const areaOcupada = pastos.reduce((acc, p) => acc + p.hectares, 0);
+      // Área proporcional: pasto multicultura divide a área entre as espécies
+      const areaOcupada = pastos.reduce((acc, p) => {
+        const n = (p.especies || []).length || 1;
+        return acc + p.hectares / n;
+      }, 0);
       const taxaLotacao =
         areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;
 
@@ -128,6 +136,7 @@ export default function dashboardRoutes(prisma: PrismaClient) {
         where: { status: 'ATIVO', deletado: false },
         select: { hectares: true },
       });
+      // No dashboard geral, a área é a soma real dos pastos (sem divisão)
       const areaOcupada = pastosAtivos.reduce((acc, p) => acc + p.hectares, 0);
       const taxaLotacao =
         areaOcupada > 0 ? (contadores.totalAnimais / areaOcupada).toFixed(2) : 0;

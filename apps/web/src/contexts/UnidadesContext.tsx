@@ -19,6 +19,8 @@ interface UnidadesContextType {
   // Funções de conversão
   formatarPeso: (pesoKg: number | null | undefined) => string;
   formatarArea: (areaHa: number | null | undefined) => string;
+  formatarPesoEspecie: (pesoKg: number | null | undefined, unidadeEspecie?: string | null) => string;
+  formatarAreaEspecie: (areaHa: number | null | undefined, unidadeEspecie?: string | null) => string;
 }
 
 // ==========================================
@@ -89,7 +91,25 @@ export function UnidadesProvider({ children }: { children: ReactNode }) {
       setUnidadePeso,
       setUnidadeArea,
       formatarPeso,
-      formatarArea
+      formatarArea,
+      
+      formatarPesoEspecie: (pesoKg, unidadeEspecie) => {
+        const unidade = (unidadeEspecie || unidadePeso).toUpperCase();
+        if (pesoKg === null || pesoKg === undefined) return '-';
+        if (unidade === 'ARROBA') return `${(pesoKg / 15).toFixed(2)} @`;
+        return `${pesoKg.toFixed(1)} kg`;
+      },
+
+      formatarAreaEspecie: (areaHa, unidadeEspecie) => {
+        const unidade = (unidadeEspecie || unidadeArea).toUpperCase();
+        if (areaHa === null || areaHa === undefined) return '-';
+        if (unidade === 'KM2') return `${(areaHa / 100).toFixed(4)} km²`;
+        if (unidade === 'M2') return `${(areaHa * 10000).toLocaleString('pt-BR')} m²`;
+        return `${areaHa.toFixed(1)} ha`;
+      },
+
+
+
     }}>
       {children}
     </UnidadesContext.Provider>

@@ -41,6 +41,22 @@ async function getEstatisticas(especie: string) {
   }
 }
 
+// Busca unidade de peso/área da espécie
+async function getUnidadesEspecie(especie: string) {
+  try {
+    const res = await fetch('http://127.0.0.1:3333/api/especies', { cache: 'no-store' });
+    if (!res.ok) return { unidadePeso: null, unidadeArea: null };
+    const lista = await res.json();
+    const esp = lista.find((e: any) => e.id === especie.toUpperCase());
+    return {
+      unidadePeso: esp?.unidadePeso || null,
+      unidadeArea: esp?.unidadeArea || null,
+    };
+  } catch {
+    return { unidadePeso: null, unidadeArea: null };
+  }
+}
+
 // ==========================================
 // COMPONENTE PRINCIPAL (SERVER COMPONENT)
 // ==========================================
@@ -52,13 +68,15 @@ export default async function EstatisticasEspecie({
   const { especie } = await params;
   const especieFormatada = especie.toUpperCase();
 
-  const dados = await getEstatisticas(especieFormatada);
+  const [dados, unidades] = await Promise.all([
+    getEstatisticas(especieFormatada),
+    getUnidadesEspecie(especieFormatada),
+  ]);
 
   // ------------------------------------------
   // DADOS DERIVADOS PARA OS 6 GRÁFICOS
   // ------------------------------------------
 
-  // 1) Categorias (quantidade) — barras
   const dadosCategorias = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -67,7 +85,6 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
-  // 2) Peso médio por categoria — barras
   const dadosPesoMedioCategoria = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -76,7 +93,6 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
-  // 3) Peso total por categoria — barras
   const dadosPesoTotalCategoria = (dados.categorias || [])
     .map((c: any) => ({
       nome: c.nome || c.categoriaId || 'SEM CATEGORIA',
@@ -85,7 +101,6 @@ export default async function EstatisticasEspecie({
     .filter((c: any) => c.valor > 0)
     .sort((a: any, b: any) => b.valor - a.valor);
 
-  // 4) Status sanitário (donut)
   const dadosStatus = (dados.statusSanitario || [])
     .map((s: any) => ({
       nome: s.status || 'SEM STATUS',
@@ -93,10 +108,8 @@ export default async function EstatisticasEspecie({
     }))
     .filter((s: any) => s.valor > 0);
 
-  // 5) Situação operacional (barras) — mesma base
   const dadosSituacaoOperacional = dadosStatus;
 
-  // 6) Ativos x Bloqueados x Inativos (donut)
   const dadosStatusOperacional = [
     { nome: 'Ativos', valor: dados.animaisAtivos || 0 },
     { nome: 'Bloqueados', valor: dados.animaisBloqueados || 0 },
@@ -116,8 +129,12 @@ export default async function EstatisticasEspecie({
         </p>
       </div>
 
-      {/* CARDS (4 visíveis + setas cima/baixo) */}
-      <CardsEstatisticasEspecie dados={dados} />
+      {/* CARDS */}
+      <CardsEstatisticasEspecie
+        dados={dados}
+        unidadePeso={unidades.unidadePeso}
+        unidadeArea={unidades.unidadeArea}
+      />
 
       {/* GRÁFICOS (6) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -166,7 +183,7 @@ export default async function EstatisticasEspecie({
           />
         </BlocoGrafico>
 
-        {/* 5 — Peso Médio por Categoria */}
+        {/* 5 — Peso Médio por Categoria (usa unidade da espécie) */}
         <BlocoGrafico titulo="Peso Médio por Categoria">
           <GraficoBarras
             dados={dadosPesoMedioCategoria}
@@ -174,10 +191,11 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#8b5cf6"
             tipoUnidade="peso"
+            unidadeEspecie={unidades.unidadePeso}
           />
         </BlocoGrafico>
 
-        {/* 6 — Peso Total por Categoria */}
+        {/* 6 — Peso Total por Categoria (usa unidade da espécie) */}
         <BlocoGrafico titulo="Peso Total por Categoria">
           <GraficoBarras
             dados={dadosPesoTotalCategoria}
@@ -185,6 +203,7 @@ export default async function EstatisticasEspecie({
             nameKey="nome"
             corBase="#f59e0b"
             tipoUnidade="peso"
+            unidadeEspecie={unidades.unidadePeso}
           />
         </BlocoGrafico>
 

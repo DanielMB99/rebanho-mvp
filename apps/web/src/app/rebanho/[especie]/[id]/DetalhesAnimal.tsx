@@ -5,37 +5,15 @@
 // ==========================================
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Pencil,
-  Trash2,
-  MapPin,
-  Scale,
-  Calendar,
-  Tag,
-  Layers,
-  Dna,
-  Home,
-  AlertCircle,
-  ArrowLeft,
-} from 'lucide-react';
-import AreaFormatada from '../../../../components/AreaFormatada';
-import PesoFormatado from '../../../../components/PesoFormatado';
+import { AlertCircle } from 'lucide-react';
+import { temaCardAnimal } from './helpersAnimal';
+import DetalhesAnimalHeader from './DetalhesAnimalHeader';
+import DetalhesAnimalCampos from './DetalhesAnimalCampos';
+import DetalhesAnimalAcoes from './DetalhesAnimalAcoes';
 import ModalEdicaoAnimal from './ModalEdicaoAnimal';
 
 // ==========================================
-// HELPERS
-// ==========================================
-function formatarData(valor: string | null | undefined): string {
-  if (!valor) return '-';
-  try {
-    return new Date(valor).toLocaleDateString('pt-BR');
-  } catch {
-    return '-';
-  }
-}
-
-// ==========================================
-// COMPONENTE
+// COMPONENTE ORQUESTRADOR
 // ==========================================
 export default function DetalhesAnimal({
   animal,
@@ -44,6 +22,11 @@ export default function DetalhesAnimal({
   categorias,
   pastos,
   formularioConfig,
+  unidadePeso,
+  unidadeArea,
+  iconeEspecie,
+  onAtualizado,
+  onFechar,
 }: {
   animal: any;
   especieNome: string;
@@ -51,35 +34,30 @@ export default function DetalhesAnimal({
   categorias: any[];
   pastos: any[];
   formularioConfig?: any | null;
+  unidadePeso?: string | null;
+  unidadeArea?: string | null;
+  iconeEspecie?: string | null;
+  onAtualizado?: () => void;
+  onFechar?: () => void;
 }) {
   const router = useRouter();
+
   const [modalEdicaoAberta, setModalEdicaoAberta] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState('');
 
-  // ==========================================
-  // CAMPOS PERSONALIZADOS (dadosExtras)
-  // ==========================================
-  const camposCustomizados: { id: string; label: string; valor: any }[] = [];
-
-  const config = formularioConfig;
-  if (config && Array.isArray(config.secoes) && animal?.dadosExtras) {
-    for (const secao of config.secoes) {
-      for (const campo of secao.campos || []) {
-        if (!campo.id?.startsWith('custom_')) continue;
-        const valor = animal.dadosExtras[campo.id];
-        if (valor === undefined || valor === null || valor === '') continue;
-        camposCustomizados.push({
-          id: campo.id,
-          label: campo.label || campo.id,
-          valor,
-        });
-      }
-    }
-  }
+  // VISUAL: cores do card conforme a situação do animal
+  const tema = temaCardAnimal(animal);
 
   // ==========================================
-  // EXCLUIR (soft delete → lixeira)
+  // VOLTAR (fallback quando não veio onFechar)
+  // ==========================================
+  const voltarFallback = () => {
+    router.push(`/rebanho/${especieNome.toLowerCase()}/lista`);
+  };
+
+  // ==========================================
+  // EXCLUIR (soft delete -> lixeira)
   // ==========================================
   const handleExcluir = async () => {
     if (!confirm(`Deseja enviar o animal ${animal.identificacao} para a lixeira?`)) return;
@@ -96,8 +74,12 @@ export default function DetalhesAnimal({
         throw new Error(data.error || 'Erro ao excluir animal.');
       }
 
-      router.push(`/rebanho/${especieNome.toLowerCase()}/lista`);
-      router.refresh();
+      if (onAtualizado) {
+        onAtualizado();
+      } else {
+        voltarFallback();
+        router.refresh();
+      }
     } catch (error: any) {
       setErro(error.message || 'Erro ao excluir animal.');
     } finally {
@@ -109,197 +91,65 @@ export default function DetalhesAnimal({
   // RENDERIZAÇÃO
   // ==========================================
   return (
+    // VISUAL: container (espaçamento externo, largura máxima, centralizado, espaço entre blocos)
     <div className="p-6 max-w-5xl mx-auto space-y-6">
 
-      {/* CABEÇALHO */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={() => router.push(`/rebanho/${especieNome.toLowerCase()}/lista`)}
-          className="text-gray-400 hover:text-gray-800 transition-colors"
-          title="Voltar para a lista"
-        >
-          <ArrowLeft size={26} />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-[#1b4332]">
-            Animal {animal.identificacao}
-          </h1>
-          <p className="text-sm text-gray-500">
-            Detalhes do animal — {especieNome}
-          </p>
-        </div>
-      </div>
-
+      {/* MENSAGEM DE ERRO */}
       {erro && (
+        // VISUAL: alerta de erro (fundo vermelho claro, texto vermelho escuro, borda vermelha, cantos arredondados)
         <div className="bg-red-50 text-red-700 p-3 rounded-lg text-sm font-medium border border-red-200 flex items-center gap-2">
           <AlertCircle size={18} /> {erro}
         </div>
       )}
 
       {/* CARD DE DETALHES */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      {/* VISUAL: card branco (cantos arredondados, sombra suave, borda colorida pela situação) */}
+      <div className={`bg-white rounded-2xl shadow-sm border overflow-hidden ${tema.border}`}>
 
-        <div className="bg-gradient-to-r from-[#1b4332] to-[#2d6a4f] p-6 text-white flex items-center gap-4">
-          <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center">
-            <span className="text-3xl">🐂</span>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold">Brinco: {animal.identificacao}</h2>
-            <p className="text-green-100 text-sm">{animal.nome || 'SEM NOME'}</p>
-          </div>
-        </div>
+        {/* CABEÇALHO (recebe onFechar para a seta fechar o modal) */}
+        <DetalhesAnimalHeader
+          animal={animal}
+          especieNome={especieNome}
+          iconeEspecie={iconeEspecie}
+          onFechar={onFechar}
+          onVoltarFallback={voltarFallback}
+        />
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* CORPO */}
+        <DetalhesAnimalCampos
+          animal={animal}
+          unidadePeso={unidadePeso}
+          unidadeArea={unidadeArea}
+          formularioConfig={formularioConfig}
+        />
 
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Layers size={14} /> Espécie
-            </p>
-            <p className="text-sm font-bold text-gray-900">{animal.especie?.nome || '-'}</p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Tag size={14} /> Raça
-            </p>
-            <p className="text-sm font-bold text-gray-900">{animal.raca?.nome || '-'}</p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Categoria</p>
-            <p className="text-sm font-bold text-gray-900">{animal.categoria?.nome || '-'}</p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Sexo</p>
-            <p className="text-sm font-bold text-gray-900">{animal.sexo || '-'}</p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Scale size={14} /> Peso
-            </p>
-            <p className="text-sm font-bold text-gray-900">
-              <PesoFormatado pesoKg={animal.peso} />
-            </p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <MapPin size={14} /> Pasto Atual
-            </p>
-            <p className="text-sm font-bold text-[#1b4332]">
-              {animal.pasto?.nome || 'SEM PASTO'}
-              {animal.pasto?.hectares ? (
-                <span className="text-gray-500 font-normal">
-                  {' '}(<AreaFormatada areaHa={animal.pasto.hectares} />)
-                </span>
-              ) : null}
-            </p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Calendar size={14} /> Nascimento
-            </p>
-            <p className="text-sm font-bold text-gray-900">{formatarData(animal.dataNascimento)}</p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1">Situação</p>
-            <span
-              className={`inline-block px-2 py-1 rounded-full text-xs font-bold ${
-                animal.situacao === 'SAUDÁVEL'
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-yellow-100 text-yellow-800'
-              }`}
-            >
-              {animal.situacao || '-'}
-            </span>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Home size={14} /> Origem
-            </p>
-            <p className="text-sm font-bold text-gray-900">
-              {animal.origem || '-'}
-              {animal.origemVendedor ? ` — ${animal.origemVendedor}` : ''}
-            </p>
-          </div>
-
-          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-            <p className="text-xs text-gray-500 font-medium uppercase mb-1 flex items-center gap-1">
-              <Dna size={14} /> Genealogia
-            </p>
-            <p className="text-sm font-bold text-gray-900">
-              Pai: {animal.paiBrinco || '-'} · Mãe: {animal.maeBrinco || '-'}
-            </p>
-          </div>
-
-          {/* CAMPOS PERSONALIZADOS (dadosExtras) */}
-          {camposCustomizados.length > 0 && (
-            <>
-              <div className="col-span-1 md:col-span-2 mt-2 pt-4 border-t">
-                <p className="text-xs font-bold text-[#1b4332] uppercase tracking-wider mb-2">
-                  Campos Personalizados
-                </p>
-              </div>
-              {camposCustomizados.map((c) => (
-                <div
-                  key={c.id}
-                  className="bg-gray-50 p-4 rounded-xl border border-gray-200"
-                >
-                  <p className="text-xs text-gray-500 font-medium uppercase mb-1">
-                    {c.label}
-                  </p>
-                  <p className="text-sm font-bold text-gray-900">
-                    {typeof c.valor === 'boolean'
-                      ? c.valor
-                        ? 'SIM'
-                        : 'NÃO'
-                      : Array.isArray(c.valor)
-                        ? c.valor.join(', ')
-                        : String(c.valor)}
-                  </p>
-                </div>
-              ))}
-            </>
-          )}
-
-        </div>
-
-        <div className="p-4 border-t border-gray-200 flex justify-end gap-3 bg-gray-50">
-          <button
-            onClick={handleExcluir}
-            disabled={excluindo}
-            className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
-          >
-            <Trash2 size={16} /> {excluindo ? 'Excluindo...' : 'Excluir'}
-          </button>
-          <button
-            onClick={() => setModalEdicaoAberta(true)}
-            className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-6 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors"
-          >
-            <Pencil size={16} /> Editar
-          </button>
-        </div>
+        {/* RODAPÉ */}
+        <DetalhesAnimalAcoes
+          excluindo={excluindo}
+          onExcluir={handleExcluir}
+          onEditar={() => setModalEdicaoAberta(true)}
+        />
 
       </div>
 
+      {/* MODAL DE EDIÇÃO */}
       {modalEdicaoAberta && (
         <ModalEdicaoAnimal
           animal={animal}
           especieNome={especieNome}
+          // CORRIGIDO: ModalEdicaoAnimal usa especieId (obrigatório)
           especieId={especieNome}
           racas={racas}
           categorias={categorias}
           pastos={pastos}
           formularioConfig={formularioConfig}
+          unidadePeso={unidadePeso}
+          unidadeArea={unidadeArea}
           onFechar={() => setModalEdicaoAberta(false)}
           onSalvo={() => {
             setModalEdicaoAberta(false);
-            router.refresh();
+            if (onAtualizado) onAtualizado();
+            else router.refresh();
           }}
         />
       )}

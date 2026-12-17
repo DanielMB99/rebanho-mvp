@@ -44,7 +44,11 @@ export async function contarStatusESituacao(prisma: PrismaClient, filtroAnimal: 
 }
 
 // ==========================================
-// ÁREA POR ESPÉCIE
+// ÁREA POR ESPÉCIE (área multicultura dividida entre as espécies)
+// ------------------------------------------
+// Regra: um pasto MULTICULTURA tem uma área física única. Essa área
+// é dividida igualmente entre as espécies que o compõem, para que a
+// soma das áreas por espécie bata com a área total real dos pastos.
 // ==========================================
 export async function calcularAreaPorEspecie(prisma: PrismaClient) {
   const especies = await prisma.especie.findMany({
@@ -52,20 +56,31 @@ export async function calcularAreaPorEspecie(prisma: PrismaClient) {
     select: { id: true, nome: true },
   });
 
-  return Promise.all(
-    especies.map(async (esp) => {
-      const pastos = await prisma.pasto.findMany({
-        where: {
-          status: 'ATIVO',
-          deletado: false,
-          especies: { some: { id: esp.id } },
-        },
-        select: { hectares: true },
-      });
-      const area = pastos.reduce((acc, p) => acc + p.hectares, 0);
-      return { especie: esp.nome, area };
-    })
-  );
+  // Mapa: especieId -> área acumulada
+  const areaPorId: Record<string, number> = {};
+  for (const esp of especies) areaPorId[esp.id] = 0;
+
+  // Busca todos os pastos ativos com as espécies vinculadas
+  const pastos = await prisma.pasto.findMany({
+    where: { status: 'ATIVO', deletado: false },
+    select: { hectares: true, especies: { select: { id: true } } },
+  });
+
+  for (const p of pastos) {
+    const ids = (p.especies || []).map((e) => e.id);
+    if (ids.length === 0) continue;
+
+    // Divide a área do pasto entre as espécies que o compõem
+    const fracao = p.hectares / ids.length;
+    for (const id of ids) {
+      if (areaPorId[id] !== undefined) areaPorId[id] += fracao;
+    }
+  }
+
+  return especies.map((esp) => ({
+    especie: esp.nome,
+    area: areaPorId[esp.id],
+  }));
 }
 
 // ==========================================

@@ -3,8 +3,8 @@
 // ==========================================
 // IMPORTAÇÕES
 // ==========================================
-import { useState, useEffect } from 'react';
-import { X, Save, AlertCircle } from 'lucide-react';
+import { useState } from 'react';
+import { X, Save, AlertCircle, Ruler } from 'lucide-react';
 
 // ==========================================
 // TIPOS
@@ -12,9 +12,37 @@ import { X, Save, AlertCircle } from 'lucide-react';
 type FormularioCadastroPastoProps = {
   pasto?: any | null;            // se vier, é edição
   especiesDisponiveis: any[];    // lista de espécies para selecionar
+  unidadeAreaEspecie?: string | null; // unidade de área da espécie (HECTARE, KM2, M2)
   onSalvar: () => void;          // callback após salvar
   onCancelar?: () => void;       // callback de cancelar
 };
+
+// ==========================================
+// HELPERS DE CONVERSÃO
+// ==========================================
+// Converte o valor digitado (na unidade da espécie) para hectares (armazenamento)
+function paraHectares(valor: number, unidade?: string | null): number {
+  const u = String(unidade || 'HECTARE').toUpperCase();
+  if (u === 'KM2') return valor * 100;      // km² → ha
+  if (u === 'M2') return valor / 10000;     // m² → ha
+  return valor;                              // ha → ha
+}
+
+// Converte hectares (armazenado) para a unidade da espécie (exibição)
+function deHectares(ha: number, unidade?: string | null): number {
+  const u = String(unidade || 'HECTARE').toUpperCase();
+  if (u === 'KM2') return ha / 100;
+  if (u === 'M2') return ha * 10000;
+  return ha;
+}
+
+// Label da unidade
+function labelUnidade(unidade?: string | null): string {
+  const u = String(unidade || 'HECTARE').toUpperCase();
+  if (u === 'KM2') return 'km²';
+  if (u === 'M2') return 'm²';
+  return 'hectares';
+}
 
 // ==========================================
 // COMPONENTE
@@ -22,14 +50,21 @@ type FormularioCadastroPastoProps = {
 export default function FormularioCadastroPasto({
   pasto,
   especiesDisponiveis,
+  unidadeAreaEspecie,
   onSalvar,
   onCancelar,
 }: FormularioCadastroPastoProps) {
   const editando = !!pasto;
+  const unidadeLabel = labelUnidade(unidadeAreaEspecie);
+
+  // Inicializa o valor da área já convertido para a unidade da espécie
+  const valorInicialArea = pasto?.hectares
+    ? deHectares(Number(pasto.hectares), unidadeAreaEspecie)
+    : '';
 
   const [formData, setFormData] = useState({
     nome: pasto?.nome || '',
-    hectares: pasto?.hectares ?? '',
+    hectares: valorInicialArea,
     situacao: pasto?.situacao || 'EM USO',
     finalidade: pasto?.finalidade || 'EM PRODUCAO',
     especiesIds: (pasto?.especies || []).map((e: any) => e.id),
@@ -65,7 +100,7 @@ export default function FormularioCadastroPasto({
       return;
     }
     if (!formData.hectares || Number(formData.hectares) <= 0) {
-      setErro('Informe uma área (hectares) válida.');
+      setErro(`Informe uma área (${unidadeLabel}) válida.`);
       return;
     }
     if (formData.especiesIds.length === 0) {
@@ -75,9 +110,12 @@ export default function FormularioCadastroPasto({
 
     setSalvando(true);
     try {
+      // Converte da unidade da espécie para hectares
+      const hectaresConvertido = paraHectares(Number(formData.hectares), unidadeAreaEspecie);
+
       const payload = {
         nome: formData.nome.trim().toUpperCase(),
-        hectares: Number(formData.hectares),
+        hectares: hectaresConvertido,
         situacao: formData.situacao,
         finalidade: formData.finalidade,
         especiesIds: formData.especiesIds,
@@ -147,15 +185,17 @@ export default function FormularioCadastroPasto({
             />
           </div>
           <div>
-            <label className={labelClass}>Área (hectares) *</label>
+            <label className={`${labelClass} flex items-center gap-1`}>
+              <Ruler size={12} /> Área ({unidadeLabel}) *
+            </label>
             <input
               type="number"
-              step="0.1"
+              step={unidadeAreaEspecie === 'M2' ? '1' : '0.1'}
               min="0"
               className={inputClass}
               value={formData.hectares}
               onChange={(e) => setFormData({ ...formData, hectares: e.target.value })}
-              placeholder="EX: 20.5"
+              placeholder={unidadeAreaEspecie === 'M2' ? 'EX: 50000' : 'EX: 20.5'}
               required
             />
           </div>
