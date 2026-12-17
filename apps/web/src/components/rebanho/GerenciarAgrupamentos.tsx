@@ -6,7 +6,7 @@
 // ==========================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import { API_URL } from '@/utils/api';
+import { pedir } from '@/utils/api';
 import { formatarData, hojeLocal } from '@/utils/datas';
 
 const TEXTOS = {
@@ -35,18 +35,6 @@ const inputClass =
 const labelClass = 'text-xs font-semibold text-gray-600 uppercase';
 const botaoPrincipal =
   'bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
-
-async function pedir(caminho: string, metodo = 'GET', corpo?: unknown) {
-  const res = await fetch(`${API_URL}/api/${caminho}`, {
-    method: metodo,
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
-  });
-  const dados = res.status === 204 ? null : await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(dados?.error || 'Erro ao falar com o servidor.');
-  return dados;
-}
 
 export default function GerenciarAgrupamentos({
   tipo,
