@@ -10,6 +10,7 @@ import { pastosBase } from './seedData/pastos';
 import { criarAnimais } from './seedData/animais';
 import { criarCadeias } from './seedData/cadeias';
 import { criarColmeias } from './seedData/colmeias';
+import { criarGrupos } from './seedData/grupos';
 
 dotenv.config();
 
@@ -73,6 +74,7 @@ async function main() {
         situacao: p.situacao,
         status: p.status,
         tipo: p.tipo,
+        finalidade: p.finalidade === 'ATIVO' ? 'EM PRODUCAO' : p.finalidade,
         especies: { connect: p.especies.map((e) => ({ id: e })) },
       },
     });
@@ -81,6 +83,10 @@ async function main() {
 
   // 4) Animais (delegado para seedData/animais.ts)
   await criarAnimais(prisma, especies, pastosBase);
+
+  // Aves e peixes, em grupos
+  await criarGrupos(prisma);
+  console.log('✅ Grupos de aves e peixes criados.');
 
   // Colmeias, com rainha e revisões
   await criarColmeias(prisma);

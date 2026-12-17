@@ -71,9 +71,10 @@ export const especies = [
     racas: ['CAIPIRA', 'POEDEIRA', 'CORTE', 'PATO', 'CODORNA'],
     categorias: ['MATRIZ', 'POSTURA', 'CORTE', 'PINTINHO', 'REPRODUTOR'],
     formularioConfig: formularioAves,
-    nomes: ['PINTADA', 'DOURADA', 'PLUMA', 'CACAREJO', 'ASA BRANCA', 'BICO FINO', 'OVO DE OURO', 'CRISTA', 'PENA VERDE', 'GALO LOCO'],
-    qtdAnimais: 30,
-    pesoMin: 1, pesoMax: 4,
+    registroPadrao: 'GRUPO',
+    nomes: [],
+    qtdAnimais: 0, // criados em grupos.ts
+    pesoMin: 0, pesoMax: 0,
     prefixoBrinco: '6',
   },
   {
@@ -82,9 +83,10 @@ export const especies = [
     racas: ['TILÁPIA', 'TAMBAQUI', 'PIRARUCU', 'PACU', 'PINTADO'],
     categorias: ['ALEVINO', 'JUVENIL', 'ADULTO', 'REPRODUTOR'],
     formularioConfig: formularioPeixes,
-    nomes: ['DOURADO', 'PRATEADO', 'TIGRE', 'PINTADO', 'CORAL', 'NUVEM', 'ESPELHO', 'VALENTE', 'BRANCO', 'NEGRO'],
-    qtdAnimais: 25,
-    pesoMin: 0.2, pesoMax: 5,
+    registroPadrao: 'GRUPO',
+    nomes: [],
+    qtdAnimais: 0, // criados em grupos.ts
+    pesoMin: 0, pesoMax: 0,
     prefixoBrinco: '7',
   },
   {
