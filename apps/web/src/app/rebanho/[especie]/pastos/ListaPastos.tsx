@@ -73,7 +73,7 @@ export default function ListaPastos({
   // EXCLUIR EM MASSA
   // ==========================================
   const excluirSelecionados = async () => {
-    if (!confirm(`Enviar ${selecionados.length} pasto(s) para a lixeira? Os animais serão movidos para "sem pasto".`)) {
+    if (!confirm(`Enviar ${selecionados.length} pasto(s) para a lixeira? Pastos com animais não podem ser excluídos.`)) {
       return;
     }
 
@@ -104,7 +104,7 @@ export default function ListaPastos({
   const handleExcluir = async (pasto: any) => {
     if (
       !confirm(
-        `Deseja enviar o pasto ${pasto.nome} para a lixeira? Os animais serão movidos para "sem pasto".`
+        `Deseja enviar o pasto ${pasto.nome} para a lixeira? Pastos com animais não podem ser excluídos.`
       )
     ) {
       return;
