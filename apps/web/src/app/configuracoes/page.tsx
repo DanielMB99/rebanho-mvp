@@ -14,6 +14,7 @@ import {
   Ruler,
   Warehouse,
   Fence,
+  Link2,
 } from 'lucide-react';
 
 // ==========================================
@@ -28,6 +29,14 @@ export default function ConfiguracoesGerais() {
       link: '/configuracoes/animais',
       cor: 'text-green-600',
       bg: 'bg-green-50',
+    },
+    {
+      nome: 'Cadeias de Insumos',
+      descricao: 'Defina o que entra no custo de cada produto.',
+      icone: <Link2 size={40} />,
+      link: '/configuracoes/cadeias',
+      cor: 'text-lime-700',
+      bg: 'bg-lime-50',
     },
     {
       nome: 'Plantação & Safras',

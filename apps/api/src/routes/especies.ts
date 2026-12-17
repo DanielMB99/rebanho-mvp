@@ -123,6 +123,10 @@ export default function especiesRoutes(prisma: PrismaClient) {
           where: { especieId: idAtual },
           data: { especieId: idNovo },
         });
+        await tx.cadeia.updateMany({
+          where: { especieId: idAtual },
+          data: { especieId: idNovo },
+        });
 
         // 5) Migra pastos (relação many-to-many): desconecta a antiga e conecta a nova
         const pastos = await tx.pasto.findMany({

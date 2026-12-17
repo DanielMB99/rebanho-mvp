@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import { especies } from './seedData/especies';
 import { pastosBase } from './seedData/pastos';
 import { criarAnimais } from './seedData/animais';
+import { criarCadeias } from './seedData/cadeias';
 
 dotenv.config();
 
@@ -79,6 +80,10 @@ async function main() {
 
   // 4) Animais (delegado para seedData/animais.ts)
   await criarAnimais(prisma, especies, pastosBase);
+
+  // 5) Cadeias de insumos
+  await criarCadeias(prisma);
+  console.log('✅ Cadeias criadas.');
 
   console.log('🌱 Seed finalizado com sucesso!');
 }

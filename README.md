@@ -61,6 +61,22 @@ docker compose run --rm --no-deps migrate node_modules/.bin/prisma migrate resol
 - **Lote e ciclo:** cada animal está em no máximo um de cada por vez. Encerrados não recebem animais.
 - **Categoria:** não separa macho e fêmea; o sexo tem campo próprio.
 
+## Regras de custo
+
+- **Cadeia:** um produto do negócio (boi gordo, leite, soja) e os itens que podem entrar no custo dele. Com espécie, o custo chega a cada animal; sem espécie é lavoura e o custo fica na cadeia.
+- **Despesa:** vira parcelas por animal, por lavoura ou como gasto geral. A soma das parcelas é sempre o valor da despesa.
+- **Gasto geral:** não pertence a nenhuma cadeia e entra uma única vez, no fechamento da fazenda.
+- **Rateio:** `IGUAL` (por cabeça), `POR_PESO` (peso × quantidade), `POR_CONSUMO` (quantidade informada) ou `MANUAL` (valor informado). Os centavos que sobram vão para as maiores frações.
+- **Quem recebe:** animais ativos ou bloqueados no momento do lançamento. Vendidos, mortos e transferidos não entram. Mudanças de lote posteriores não alteram o que já foi lançado.
+- **Pasto vazio:** o custo vai para todos os animais da espécie da cadeia; se não houver nenhum, vira gasto geral.
+- **Produção própria** (ex.: silagem): não é lançada como despesa, porque o custo já está na cadeia que a produz.
+
+O cálculo fica em `apps/api/src/custos/rateio.ts`, com testes:
+
+```bash
+docker compose run --rm --no-deps api npm test
+```
+
 ## Commits
 
 Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-beta.4/), em português.
@@ -69,6 +85,7 @@ Seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0-b
 
 ```
 apps/api/src/routes/    rotas REST
+apps/api/src/custos/    rateio e lançamento de despesas
 apps/api/src/cron/      limpeza da lixeira (ainda não é iniciada)
 apps/api/prisma/        schema, migrations, seed e scripts avulsos de ajuste de dados
 apps/web/src/app/       páginas
@@ -86,4 +103,5 @@ apps/web/src/components/
 | Lixeira de animais e pastos | Implementado; a limpeza após 90 dias ainda não é iniciada |
 | Login e permissões | Não existe; a API é aberta |
 | Sanidade, genealogia, financeiro por espécie | Tela "em breve" |
-| Plantação, maquinário, financeiro, funcionários | Tabela no banco e tela "em breve", sem API |
+| Cadeias de insumos, despesas e rateio | Implementado |
+| Plantação, maquinário, receitas, funcionários | Tabela no banco e tela "em breve", sem API |
