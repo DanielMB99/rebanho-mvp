@@ -16,7 +16,7 @@ type EmBreveModuloProps = {
   Icone: LucideIcon;        // Ícone do módulo (lucide)
   corIcone: string;         // Classe tailwind da cor do ícone (ex.: "text-green-500")
   corFundoIcone: string;    // Classe tailwind do fundo do círculo (ex.: "bg-green-50")
-  voltarHref?: string;      // Rota do botão voltar (default "/")
+  voltarHref?: string;      // Rota do botão voltar (default "/inicial")
   voltarTexto?: string;     // Texto do botão voltar (default "Voltar")
 };
 
@@ -29,7 +29,7 @@ export default function EmBreveModulo({
   Icone,
   corIcone,
   corFundoIcone,
-  voltarHref = '/',
+  voltarHref = '/inicial',
   voltarTexto = 'Voltar',
 }: EmBreveModuloProps) {
   return (
@@ -37,7 +37,7 @@ export default function EmBreveModulo({
 
       {/* CABEÇALHO */}
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 flex items-center gap-4">
-        <Link href="/" className="text-gray-400 hover:text-gray-800 transition-colors">
+        <Link href={voltarHref} className="text-gray-400 hover:text-gray-800 transition-colors">
           <ArrowLeft size={28} />
         </Link>
         <div className={`w-16 h-16 ${corFundoIcone} rounded-full flex items-center justify-center`}>

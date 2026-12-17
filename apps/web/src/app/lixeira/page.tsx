@@ -57,7 +57,7 @@ export default function LixeiraCentral() {
 
       {/* CABEÇALHO */}
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 flex items-center gap-4">
-        <Link href="/" className="text-gray-400 hover:text-gray-800 transition-colors">
+        <Link href="/inicial" className="text-gray-400 hover:text-gray-800 transition-colors">
           <ArrowLeft size={28} />
         </Link>
         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center">
