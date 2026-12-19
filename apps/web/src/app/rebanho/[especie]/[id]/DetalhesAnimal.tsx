@@ -13,6 +13,7 @@ import DetalhesAnimalAcoes from './DetalhesAnimalAcoes';
 import ModalEdicaoAnimal from './ModalEdicaoAnimal';
 import PainelPesagens from './PainelPesagens';
 import PainelColmeia from './PainelColmeia';
+import HistoricoSanidadeAnimal from '../../../../components/rebanho/sanidade/HistoricoSanidadeAnimal';
 import { API_URL } from '@/utils/api';
 
 // ==========================================
@@ -55,6 +56,9 @@ export default function DetalhesAnimal({
   const atualizar = onAtualizado ?? (() => router.refresh());
   const unidade =
     animal.registro === 'COLMEIA' ? 'a colmeia' : animal.registro === 'GRUPO' ? 'o grupo' : 'o animal';
+
+  // URL da página completa do animal (usada no link do histórico no modal)
+  const urlPagina = `/rebanho/${especieNome.toLowerCase()}/${animal.id}`;
 
   // ==========================================
   // EXCLUIR (soft delete -> lixeira)
@@ -126,6 +130,15 @@ export default function DetalhesAnimal({
       </div>
 
       <PainelPesagens animal={animal} unidadePeso={unidadePeso} onAtualizado={atualizar} />
+
+      {/* HISTÓRICO SANITÁRIO:
+          - No modal (onFechar definido): resumo com até 5 aplicações + link para a página.
+          - Na página: histórico completo. */}
+      <HistoricoSanidadeAnimal
+        animalId={animal.id}
+        limite={onFechar ? 5 : undefined}
+        linkCompleto={onFechar ? urlPagina : undefined}
+      />
 
       {/* MODAL DE EDIÇÃO */}
       {modalEdicaoAberta && (

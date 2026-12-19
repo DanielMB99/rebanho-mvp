@@ -2,12 +2,23 @@
 
 // ==========================================
 // TELA DE LOTES E DE CICLOS
-// Mesma tela para os dois: muda a rota da API e os textos.
+// - Lote: membros são animais; tem campo Ciclo (opcional).
+// - Ciclo: membros são LOTES; na tela, alterna a visão dos membros
+//   entre lotes -> pastos -> animais (clique para alternar).
+// - Cabeçalho padrão: título à esquerda, busca abaixo; pílula Tabela|Cards
+//   à direita acima do botão + Novo.
 // ==========================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import {
+  AlertCircle, Pencil, Plus, Trash2, Users, LayoutGrid, List, Warehouse, History,
+  ArrowRightLeft, Repeat, MapPin,
+} from 'lucide-react';
 import { pedir } from '@/utils/api';
 import { formatarData, hojeLocal } from '@/utils/datas';
+import CardLotes from './CardLotes';
+import TabelaScroll from '@/components/TabelaScroll';
+import ModalSelecaoAnimais, { ItemSelecao } from './ModalSelecaoAnimais';
+import ModalSelecaoDestino, { OpcaoDestino } from './ModalSelecaoDestino';
 
 const TEXTOS = {
   lotes: {
@@ -23,18 +34,19 @@ const TEXTOS = {
     singular: 'ciclo',
     campo: 'cicloId',
     relacao: 'ciclo',
-    ajuda: 'Acompanhe um período de produção, como engorda, lactação ou postura.',
+    ajuda: 'Acompanhe um período de produção (engorda, lactação, postura). Um ciclo agrupa lotes.',
     exemplo: 'EX: ENGORDA 2026/2027',
   },
 } as const;
 
-type Formulario = { id: string | null; nome: string; descricao: string; inicio: string; fim: string };
-
-const inputClass =
-  'block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal';
-const labelClass = 'text-xs font-semibold text-gray-600 uppercase';
-const botaoPrincipal =
-  'bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
+type Formulario = {
+  id: string | null;
+  nome: string;
+  descricao: string;
+  inicio: string;
+  fim: string;
+  cicloId: string;
+};
 
 export default function GerenciarAgrupamentos({
   tipo,
@@ -46,22 +58,44 @@ export default function GerenciarAgrupamentos({
   const t = TEXTOS[tipo];
   const [itens, setItens] = useState<any[]>([]);
   const [animais, setAnimais] = useState<any[]>([]);
+  const [lotes, setLotes] = useState<any[]>([]);
+  const [ciclos, setCiclos] = useState<any[]>([]);
+  const [pastos, setPastos] = useState<any[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [form, setForm] = useState<Formulario | null>(null);
+  const [buscaLista, setBuscaLista] = useState('');
+  const [visao, setVisao] = useState<'tabela' | 'cards'>('tabela');
+
+  // Modal de membros (animais do lote ou lotes do ciclo)
   const [membrosDe, setMembrosDe] = useState<any | null>(null);
-  const [marcados, setMarcados] = useState<Set<string>>(new Set());
-  const [busca, setBusca] = useState('');
+
+  // Modal de mover pasto (lote)
+  const [moverPastoDe, setMoverPastoDe] = useState<any | null>(null);
+
+  // Histórico de movimentação (lote)
+  const [historicoDe, setHistoricoDe] = useState<any | null>(null);
+  const [movimentacoes, setMovimentacoes] = useState<any[]>([]);
+
+  // Para ciclo: alternar visão de membros (lotes -> pastos -> animais)
+  const [visaoMembrosCiclo, setVisaoMembrosCiclo] = useState<'lotes' | 'pastos' | 'animais'>('lotes');
+  const [membrosCicloExpandido, setMembrosCicloExpandido] = useState<any | null>(null);
 
   const carregar = useCallback(async () => {
     const filtro = `especie=${encodeURIComponent(especie)}`;
-    const [novosItens, novosAnimais] = await Promise.all([
+    const [novosItens, novosAnimais, novosLotes, novosCiclos, novosPastos] = await Promise.all([
       pedir(`${tipo}?${filtro}`),
       pedir(`animais?${filtro}`),
+      pedir(`lotes?${filtro}`),
+      pedir(`ciclos?${filtro}`),
+      pedir(`pastos?${filtro}`),
     ]);
     setItens(novosItens);
     setAnimais(novosAnimais);
+    setLotes(novosLotes);
+    setCiclos(novosCiclos);
+    setPastos(novosPastos);
   }, [tipo, especie]);
 
   useEffect(() => {
@@ -70,7 +104,14 @@ export default function GerenciarAgrupamentos({
       .finally(() => setCarregando(false));
   }, [carregar]);
 
-  // Executa uma ação, recarrega a lista e mostra o erro se houver
+  const itensFiltrados = useMemo(() => {
+    const texto = buscaLista.trim().toUpperCase();
+    if (!texto) return itens;
+    return itens.filter((item) =>
+      [item.nome, item.descricao].some((v) => String(v || '').toUpperCase().includes(texto))
+    );
+  }, [itens, buscaLista]);
+
   const executar = async (acao: () => Promise<unknown>) => {
     setErro('');
     setOcupado(true);
@@ -89,13 +130,15 @@ export default function GerenciarAgrupamentos({
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
-    const corpo = {
+    const corpo: any = {
       nome: form.nome,
       descricao: form.descricao,
       inicio: form.inicio,
       fim: form.fim || null,
       especieId: especie,
     };
+    if (tipo === 'lotes') corpo.cicloId = form.cicloId || null;
+
     const ok = await executar(() =>
       form.id ? pedir(`${tipo}/${form.id}`, 'PUT', corpo) : pedir(tipo, 'POST', corpo)
     );
@@ -108,60 +151,230 @@ export default function GerenciarAgrupamentos({
     }
   };
 
+  const abrirNovo = () => {
+    setMembrosDe(null);
+    setForm({
+      id: null,
+      nome: '',
+      descricao: '',
+      inicio: hojeLocal(),
+      fim: '',
+      cicloId: '',
+    });
+  };
+
+  const abrirEdicao = (item: any) => {
+    setMembrosDe(null);
+    setForm({
+      id: item.id,
+      nome: item.nome,
+      descricao: item.descricao || '',
+      inicio: item.inicio.slice(0, 10),
+      fim: item.fim ? item.fim.slice(0, 10) : '',
+      cicloId: item.cicloId || '',
+    });
+  };
+
+  // ==========================================
+  // MEMBROS: lote = animais; ciclo = lotes
+  // ==========================================
   const abrirMembros = (item: any) => {
     setForm(null);
-    setBusca('');
-    setMarcados(new Set(item.animaisIds));
     setMembrosDe(item);
   };
 
-  const salvarMembros = async () => {
-    const ok = await executar(() =>
-      pedir(`${tipo}/${membrosDe.id}/animais`, 'PUT', { animaisIds: [...marcados] })
-    );
-    if (ok) setMembrosDe(null);
-  };
-
-  const alternar = (id: string) => {
-    const novo = new Set(marcados);
-    if (!novo.delete(id)) novo.add(id);
-    setMarcados(novo);
-  };
-
-  // Quem já faz parte aparece sempre; inativos (vendidos, mortos) não entram
-  const candidatos = useMemo(() => {
+  const itensMembros: ItemSelecao[] = useMemo(() => {
     if (!membrosDe) return [];
-    const texto = busca.trim().toUpperCase();
-    return animais.filter(
-      (a) =>
-        (a.status !== 'INATIVO' || membrosDe.animaisIds.includes(a.id)) &&
-        (!texto ||
-          [a.identificacao, a.nome, a.categoria?.nome, a.pasto?.nome].some((v) =>
-            String(v || '').toUpperCase().includes(texto)
-          ))
-    );
-  }, [animais, membrosDe, busca]);
 
-  const marcarVisiveis = () =>
-    setMarcados(new Set([...marcados, ...candidatos.map((a) => a.id as string)]));
+    if (tipo === 'lotes') {
+      return animais.map((a) => {
+        const deOutroLote = a.loteId && a.loteId !== membrosDe.id;
+        return {
+          id: a.id,
+          titulo: `${a.identificacao}${a.nome ? ` — ${a.nome}` : ''}`,
+          subtitulo: `${a.categoria?.nome || ''}${a.pasto?.nome ? ` · ${a.pasto.nome}` : ''}`,
+          desabilitado: a.status === 'INATIVO',
+          motivo: a.status === 'INATIVO' ? 'Animal inativo' : undefined,
+          aviso: deOutroLote ? `Sairá de ${a.lote?.nome || 'outro lote'} se marcado` : undefined,
+        };
+      });
+    }
+
+    // Ciclo: membros são lotes
+    return lotes.map((l) => {
+      const deOutroCiclo = l.cicloId && l.cicloId !== membrosDe.id;
+      return {
+        id: l.id,
+        titulo: l.nome,
+        subtitulo: l.cabecas != null ? `${l.cabecas} cabeça(s)` : undefined,
+        desabilitado: !!l.fim,
+        motivo: l.fim ? 'Lote encerrado' : undefined,
+        aviso: deOutroCiclo ? `Sairá de ${l.ciclo?.nome || 'outro ciclo'} se marcado` : undefined,
+      };
+    });
+  }, [membrosDe, animais, lotes, tipo]);
+
+  const selecionadosIniciais = useMemo(() => {
+    if (!membrosDe) return [];
+    return tipo === 'lotes' ? membrosDe.animaisIds || [] : membrosDe.lotesIds || [];
+  }, [membrosDe, tipo]);
+
+  const salvarMembros = async (ids: string[]) => {
+    if (!membrosDe) return;
+    const rota = tipo === 'lotes' ? 'animais' : 'lotes';
+    const corpo = tipo === 'lotes' ? { animaisIds: ids } : { lotesIds: ids };
+    const res = await pedir(`${tipo}/${membrosDe.id}/${rota}`, 'PUT', corpo);
+    setMembrosDe(null);
+    await carregar();
+    return res;
+  };
+
+  // ==========================================
+  // MOVER LOTE ENTRE PASTOS
+  // ==========================================
+  const opcoesPasto: OpcaoDestino[] = useMemo(
+    () =>
+      pastos.map((p) => ({
+        id: p.id,
+        nome: p.nome,
+        detalhe: p._count?.animais != null ? `${p._count.animais} animal(is)` : undefined,
+        desabilitado: String(p.status).toUpperCase() === 'BLOQUEADO',
+        motivo: String(p.status).toUpperCase() === 'BLOQUEADO' ? 'Pasto BLOQUEADO não recebe animais.' : undefined,
+      })),
+    [pastos]
+  );
+
+  const moverLote = async (pastoDestinoId: string | null) => {
+    if (!moverPastoDe) return;
+    await pedir(`lotes/${moverPastoDe.id}/mover-pasto`, 'POST', { pastoDestinoId });
+    setMoverPastoDe(null);
+    await carregar();
+  };
+
+  const abrirHistorico = async (item: any) => {
+    setHistoricoDe(item);
+    setMovimentacoes([]);
+    try {
+      const lista = await pedir(`lotes/${item.id}/movimentacoes`);
+      setMovimentacoes(lista);
+    } catch {
+      setMovimentacoes([]);
+    }
+  };
+
+  // ==========================================
+  // VISÃO DOS MEMBROS DO CICLO (lotes -> pastos -> animais)
+  // ==========================================
+  const ciclosComDetalhe = useMemo(() => {
+    return itensFiltrados.map((item) => {
+      if (tipo !== 'ciclos') return item;
+      const lotesDoCiclo = lotes.filter((l) => l.cicloId === item.id);
+      const animaisDoCiclo = animais.filter((a) => lotesDoCiclo.some((l) => l.id === a.loteId));
+      const pastosDoCiclo = pastos.filter((p) => animaisDoCiclo.some((a) => a.pastoId === p.id));
+      return { ...item, _lotes: lotesDoCiclo, _animais: animaisDoCiclo, _pastos: pastosDoCiclo };
+    });
+  }, [itensFiltrados, lotes, animais, pastos, tipo]);
+
+  const renderMembrosCiclo = (item: any) => {
+    if (visaoMembrosCiclo === 'lotes') {
+      return (item._lotes || []).map((l: any) => l.nome).join(', ') || '-';
+    }
+    if (visaoMembrosCiclo === 'pastos') {
+      return (item._pastos || []).map((p: any) => p.nome).join(', ') || '-';
+    }
+    return `${(item._animais || []).length} animal(is)`;
+  };
+
+  // ==========================================
+  // CABEÇALHO DA TABELA (thead) — usado no TabelaScroll
+  // ==========================================
+  const cabecalho = (
+    <tr className="border-b border-gray-200">
+      <th className="p-3 font-semibold">Nome</th>
+      <th className="p-3 font-semibold">Descrição</th>
+      <th className="p-3 font-semibold">Início</th>
+      <th className="p-3 font-semibold">Encerramento</th>
+      {tipo === 'lotes' && <th className="p-3 font-semibold">Ciclo</th>}
+      {tipo === 'ciclos' && (
+        <th className="p-3 font-semibold">
+          <button
+            type="button"
+            onClick={() =>
+              setVisaoMembrosCiclo(
+                visaoMembrosCiclo === 'lotes'
+                  ? 'pastos'
+                  : visaoMembrosCiclo === 'pastos'
+                    ? 'animais'
+                    : 'lotes'
+              )
+            }
+            className="flex items-center gap-1 text-[#1b4332] font-bold"
+            title="Clique para alternar: lotes -> pastos -> animais"
+          >
+            <Repeat size={14} />
+            {visaoMembrosCiclo === 'lotes' ? 'Lotes' : visaoMembrosCiclo === 'pastos' ? 'Pastos' : 'Animais'}
+          </button>
+        </th>
+      )}
+      <th className="p-3 font-semibold">Cabeças</th>
+      <th className="p-3 font-semibold text-right">Ações</th>
+    </tr>
+  );
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1b4332]">{t.titulo}</h1>
-          <p className="text-sm text-gray-500">{t.ajuda}</p>
+      {/* CABEÇALHO PADRÃO */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-start gap-4">
+        {/* Esquerda: título + busca */}
+        <div className="flex flex-col gap-2 w-full md:w-auto">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1b4332] flex items-center gap-2">
+              {tipo === 'lotes' ? <Warehouse size={22} /> : null}
+              {t.titulo}
+            </h1>
+            <p className="text-sm text-gray-500">{t.ajuda}</p>
+          </div>
+          <input
+            type="text"
+            placeholder={`Buscar ${t.singular}...`}
+            className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white w-full md:w-72"
+            value={buscaLista}
+            onChange={(e) => setBuscaLista(e.target.value)}
+          />
         </div>
-        <button
-          type="button"
-          className={`${botaoPrincipal} flex items-center gap-2`}
-          onClick={() => {
-            setMembrosDe(null);
-            setForm({ id: null, nome: '', descricao: '', inicio: hojeLocal(), fim: '' });
-          }}
-        >
-          <Plus size={16} /> Novo {t.singular}
-        </button>
+
+        {/* Direita: pílula acima do botão novo */}
+        <div className="flex flex-col items-end gap-2 w-full md:w-auto">
+          {tipo === 'lotes' && (
+            <div className="flex bg-[#1b4332] rounded-lg p-1">
+              <button
+                type="button"
+                onClick={() => setVisao('tabela')}
+                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                  visao === 'tabela' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
+                }`}
+              >
+                <List size={14} /> Tabela
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisao('cards')}
+                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                  visao === 'cards' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
+                }`}
+              >
+                <LayoutGrid size={14} /> Cards
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+            onClick={abrirNovo}
+          >
+            <Plus size={16} /> Novo {t.singular}
+          </button>
+        </div>
       </div>
 
       {erro && (
@@ -170,51 +383,73 @@ export default function GerenciarAgrupamentos({
         </div>
       )}
 
+      {/* FORMULÁRIO DE CRIAR/EDITAR */}
       {form && (
-        <form onSubmit={salvar} className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <label className={labelClass}>
+        <form onSubmit={salvar} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+          <div className={`grid grid-cols-1 gap-4 ${tipo === 'lotes' ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+            <label className="text-xs font-semibold text-gray-600 uppercase">
               Nome *
               <input
                 required
                 autoFocus
-                className={inputClass}
+                className="block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal"
                 placeholder={t.exemplo}
                 value={form.nome}
                 onChange={(e) => setForm({ ...form, nome: e.target.value })}
               />
             </label>
-            <label className={labelClass}>
+            <label className="text-xs font-semibold text-gray-600 uppercase">
               Descrição
               <input
-                className={inputClass}
+                className="block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal"
                 value={form.descricao}
                 onChange={(e) => setForm({ ...form, descricao: e.target.value })}
               />
             </label>
-            <label className={labelClass}>
+            <label className="text-xs font-semibold text-gray-600 uppercase">
               Início *
               <input
                 type="date"
                 required
-                className={inputClass}
+                className="block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal"
                 value={form.inicio}
                 onChange={(e) => setForm({ ...form, inicio: e.target.value })}
               />
             </label>
-            <label className={labelClass}>
+            <label className="text-xs font-semibold text-gray-600 uppercase">
               Encerramento
               <input
                 type="date"
                 min={form.inicio}
-                className={inputClass}
+                className="block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal"
                 value={form.fim}
                 onChange={(e) => setForm({ ...form, fim: e.target.value })}
               />
             </label>
+            {tipo === 'lotes' && (
+              <label className="text-xs font-semibold text-gray-600 uppercase">
+                Ciclo (opcional)
+                <select
+                  value={form.cicloId}
+                  onChange={(e) => setForm({ ...form, cicloId: e.target.value })}
+                  className="block w-full mt-1 border border-gray-300 rounded-lg p-2 text-sm text-gray-900 normal-case font-normal"
+                >
+                  <option value="">Sem ciclo</option>
+                  {ciclos.filter((c) => !c.fim).map((c) => (
+                    <option key={c.id} value={c.id}>{c.nome}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <div className="flex gap-3">
-            <button type="submit" disabled={ocupado} className={botaoPrincipal}>Salvar</button>
+            <button
+              type="submit"
+              disabled={ocupado}
+              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              Salvar
+            </button>
             <button type="button" onClick={() => setForm(null)} className="px-4 py-2 text-sm text-gray-700">
               Cancelar
             </button>
@@ -222,113 +457,79 @@ export default function GerenciarAgrupamentos({
         </form>
       )}
 
-      {membrosDe && (
-        <section className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-bold text-gray-800">
-              Animais do {t.singular} {membrosDe.nome} ({marcados.size})
-            </h2>
-            <div className="flex gap-2">
-              <input
-                aria-label="Filtrar animais"
-                placeholder="Brinco, nome, categoria ou pasto"
-                className="border border-gray-300 rounded-lg p-2 text-sm text-gray-900 w-72"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
-              <button type="button" onClick={marcarVisiveis} className="text-sm text-[#1b4332] font-medium px-2">
-                Marcar visíveis
-              </button>
-              <button type="button" onClick={() => setMarcados(new Set())} className="text-sm text-gray-600 px-2">
-                Limpar
-              </button>
-            </div>
-          </div>
-
-          <div className="max-h-96 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-2">
-            {candidatos.map((a) => {
-              const outro = a[t.campo] && a[t.campo] !== membrosDe.id ? a[t.relacao]?.nome : null;
-              return (
-                <label key={a.id} className="flex items-center gap-3 p-2 border border-gray-200 rounded-lg text-sm text-gray-800 cursor-pointer hover:bg-gray-50">
-                  <input type="checkbox" checked={marcados.has(a.id)} onChange={() => alternar(a.id)} />
-                  <span>
-                    <strong>{a.identificacao}</strong> {a.nome || ''}
-                    <span className="text-gray-500">
-                      {' '}{a.categoria?.nome || ''}
-                      {a.registro === 'GRUPO' ? ` · grupo de ${a.quantidade}` : ''}
-                    </span>
-                    {outro && <span className="block text-xs text-amber-700">Sairá de {outro} se marcado</span>}
-                  </span>
-                </label>
-              );
-            })}
-            {candidatos.length === 0 && (
-              <p className="text-sm text-gray-500 italic">Nenhum animal encontrado.</p>
-            )}
-          </div>
-
-          <div className="flex gap-3">
-            <button type="button" onClick={salvarMembros} disabled={ocupado} className={botaoPrincipal}>
-              Salvar animais
-            </button>
-            <button type="button" onClick={() => setMembrosDe(null)} className="px-4 py-2 text-sm text-gray-700">
-              Cancelar
-            </button>
-          </div>
-        </section>
-      )}
-
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-100 text-gray-700">
-            <tr>
-              <th className="p-3 font-semibold">Nome</th>
-              <th className="p-3 font-semibold">Descrição</th>
-              <th className="p-3 font-semibold">Início</th>
-              <th className="p-3 font-semibold">Encerramento</th>
-              <th className="p-3 font-semibold">Cabeças</th>
-              <th className="p-3 font-semibold text-right">Ações</th>
-            </tr>
-          </thead>
+      {/* VISUALIZAÇÃO: CARDS (só lotes) ou TABELA */}
+      {tipo === 'lotes' && visao === 'cards' ? (
+        <CardLotes
+          itens={itensFiltrados}
+          pastos={pastos}
+          onAbrirAnimais={abrirMembros}
+          onAbrirHistorico={abrirHistorico}
+          onEditar={abrirEdicao}
+          onExcluir={excluir}
+          onMoverPasto={(l) => setMoverPastoDe(l)}
+        />
+      ) : (
+        <TabelaScroll cabecalho={cabecalho}>
           <tbody className="divide-y divide-gray-200 text-gray-800">
-            {itens.length === 0 && (
+            {ciclosComDetalhe.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-gray-500 italic">
+                <td colSpan={8} className="p-8 text-center text-gray-500 italic">
                   {carregando ? 'Carregando...' : `Nenhum ${t.singular} cadastrado.`}
                 </td>
               </tr>
             )}
-            {itens.map((item) => (
+            {ciclosComDetalhe.map((item) => (
               <tr key={item.id}>
                 <td className="p-3 font-bold">{item.nome}</td>
                 <td className="p-3">{item.descricao || '-'}</td>
                 <td className="p-3">{formatarData(item.inicio)}</td>
                 <td className="p-3">{item.fim ? formatarData(item.fim) : 'Em aberto'}</td>
-                <td className="p-3">{item.cabecas}</td>
+                {tipo === 'lotes' && (
+                  <td className="p-3">
+                    {item.ciclo?.nome || '-'}
+                  </td>
+                )}
+                {tipo === 'ciclos' && (
+                  <td className="p-3">{renderMembrosCiclo(item)}</td>
+                )}
+                <td className="p-3">{item.cabecas ?? 0}</td>
                 <td className="p-3">
                   <div className="flex justify-end gap-3">
                     <button
                       type="button"
                       disabled={!!item.fim || ocupado}
-                      title={item.fim ? 'Encerrado' : 'Escolher animais'}
+                      title={item.fim ? 'Encerrado' : tipo === 'lotes' ? 'Escolher animais' : 'Escolher lotes'}
                       onClick={() => abrirMembros(item)}
                       className="text-[#1b4332] flex items-center gap-1 disabled:opacity-40"
                     >
-                      <Users size={16} /> Animais
+                      <Users size={16} /> Membros
                     </button>
+
+                    {tipo === 'lotes' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setMoverPastoDe(item)}
+                          title="Mover lote para pasto"
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          <ArrowRightLeft size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => abrirHistorico(item)}
+                          title="Histórico de movimentação"
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          <History size={16} />
+                        </button>
+                      </>
+                    )}
+
                     <button
                       type="button"
                       aria-label={`Editar ${item.nome}`}
-                      onClick={() => {
-                        setMembrosDe(null);
-                        setForm({
-                          id: item.id,
-                          nome: item.nome,
-                          descricao: item.descricao || '',
-                          inicio: item.inicio.slice(0, 10),
-                          fim: item.fim ? item.fim.slice(0, 10) : '',
-                        });
-                      }}
+                      onClick={() => abrirEdicao(item)}
                       className="text-gray-500 hover:text-gray-800"
                     >
                       <Pencil size={16} />
@@ -336,7 +537,6 @@ export default function GerenciarAgrupamentos({
                     <button
                       type="button"
                       aria-label={`Excluir ${item.nome}`}
-                      disabled={ocupado}
                       onClick={() => excluir(item)}
                       className="text-gray-400 hover:text-red-600"
                     >
@@ -347,8 +547,73 @@ export default function GerenciarAgrupamentos({
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </TabelaScroll>
+      )}
+
+      {/* MODAL DE MEMBROS */}
+      {membrosDe && (
+        <ModalSelecaoAnimais
+          titulo={
+            tipo === 'lotes'
+              ? `Animais do lote ${membrosDe.nome}`
+              : `Lotes do ciclo ${membrosDe.nome}`
+          }
+          subtitulo={tipo === 'lotes' ? 'Selecione os animais do lote' : 'Selecione os lotes do ciclo'}
+          placeholderBusca={tipo === 'lotes' ? 'Buscar animal...' : 'Buscar lote...'}
+          itens={itensMembros}
+          selecionadosIniciais={selecionadosIniciais}
+          onConfirmar={salvarMembros}
+          onFechar={() => setMembrosDe(null)}
+        />
+      )}
+
+      {/* MODAL DE MOVER LOTE ENTRE PASTOS */}
+      {moverPastoDe && (
+        <ModalSelecaoDestino
+          titulo={`Mover lote ${moverPastoDe.nome} para pasto`}
+          subtitulo="Todos os animais do lote vão para o pasto escolhido."
+          placeholderBusca="Buscar pasto..."
+          opcoes={opcoesPasto}
+          permitirSemDestino
+          rotuloSemDestino="Sem pasto"
+          onConfirmar={moverLote}
+          onFechar={() => setMoverPastoDe(null)}
+        />
+      )}
+
+      {/* MODAL DE HISTÓRICO */}
+      {historicoDe && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-3">
+            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <History size={18} /> Histórico — {historicoDe.nome}
+            </h3>
+            {movimentacoes.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">Nenhuma movimentação registrada.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100 text-sm max-h-72 overflow-y-auto">
+                {movimentacoes.map((m) => (
+                  <li key={m.id} className="py-2">
+                    <span className="font-semibold">{formatarData(m.data)}</span>
+                    {' — '}
+                    {m.pastoOrigem?.nome || 'Sem pasto'} → {m.pastoDestino?.nome || 'Sem pasto'}
+                    {m.observacao ? ` · ${m.observacao}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setHistoricoDe(null)}
+                className="px-4 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

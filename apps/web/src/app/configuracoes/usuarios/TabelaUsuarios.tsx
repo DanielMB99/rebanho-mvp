@@ -5,6 +5,7 @@
 // ==========================================
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronUp, ChevronDown, User } from 'lucide-react';
+import TabelaScroll from '@/components/TabelaScroll';
 import {
   Coluna,
   ColunaId,
@@ -23,6 +24,7 @@ type TabelaUsuariosProps = {
   onToggleSelecao: (id: string) => void;
   onToggleTodos: () => void;
   onCliqueDuplo: (usuario: any) => void;
+  rodape?: React.ReactNode;
 };
 
 // ==========================================
@@ -34,6 +36,7 @@ export default function TabelaUsuarios({
   onToggleSelecao,
   onToggleTodos,
   onCliqueDuplo,
+  rodape,
 }: TabelaUsuariosProps) {
   const lista = usuarios || [];
 
@@ -170,17 +173,13 @@ export default function TabelaUsuarios({
         return <span className="text-xs font-medium text-gray-800">{u.cargo || '-'}</span>;
       case 'papel':
         return (
-          <span
-            className={`px-2 py-1 rounded-full text-xs font-bold border ${corPapel(u.papel)}`}
-          >
+          <span className={`px-2 py-1 rounded-full text-xs font-bold border ${corPapel(u.papel)}`}>
             {u.papel || 'OPERADOR'}
           </span>
         );
       case 'status':
         return (
-          <span
-            className={`px-2 py-1 rounded-full text-xs font-bold border ${corStatus(u.status)}`}
-          >
+          <span className={`px-2 py-1 rounded-full text-xs font-bold border ${corStatus(u.status)}`}>
             {u.status || 'ATIVO'}
           </span>
         );
@@ -189,92 +188,84 @@ export default function TabelaUsuarios({
     }
   };
 
+  // Cabeçalho sticky
+  const cabecalho = (
+    <tr className="border-b border-gray-200">
+      <th className="p-3 w-10 text-center border-r border-gray-200">
+        <input
+          type="checkbox"
+          checked={lista.length > 0 && selecionados.length === lista.length}
+          onChange={onToggleTodos}
+          className="w-4 h-4 cursor-pointer"
+        />
+      </th>
+
+      {colunas.map((col) => {
+        const ordenando = colunaOrdenacao === col.id;
+        return (
+          <th
+            key={col.id}
+            draggable
+            onDragStart={() => handleDragStartColuna(col.id)}
+            onDragOver={(e) => handleDragOverColuna(e, col.id)}
+            onDragEnd={handleDragEndColuna}
+            onClick={() => handleOrdenar(col.id)}
+            title="Clique para ordenar (3 cliques) · Arraste para reordenar a coluna"
+            className={`p-3 font-semibold border-r border-gray-200 select-none cursor-grab active:cursor-grabbing transition-colors hover:bg-gray-200 ${
+              colunaArrastando === col.id ? 'opacity-50 bg-gray-200' : ''
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              {col.label}
+              {ordenando && direcao && (
+                <span className="text-[#1b4332]">
+                  {direcao === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </span>
+              )}
+            </span>
+          </th>
+        );
+      })}
+    </tr>
+  );
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm border-collapse">
-        <thead>
-          <tr className="bg-gray-100 text-gray-700 border-b-2 border-gray-300">
-            <th className="p-3 w-10 text-center border-r border-gray-200">
-              <input
-                type="checkbox"
-                checked={lista.length > 0 && selecionados.length === lista.length}
-                onChange={onToggleTodos}
-                className="w-4 h-4 cursor-pointer"
-              />
-            </th>
-
-            {colunas.map((col) => {
-              const ordenando = colunaOrdenacao === col.id;
-              return (
-                <th
-                  key={col.id}
-                  draggable
-                  onDragStart={() => handleDragStartColuna(col.id)}
-                  onDragOver={(e) => handleDragOverColuna(e, col.id)}
-                  onDragEnd={handleDragEndColuna}
-                  onClick={() => handleOrdenar(col.id)}
-                  title="Clique para ordenar (3 cliques) · Arraste para reordenar a coluna"
-                  className={`p-3 font-semibold border-r border-gray-200 select-none cursor-grab active:cursor-grabbing transition-colors hover:bg-gray-200 ${
-                    colunaArrastando === col.id ? 'opacity-50 bg-gray-200' : ''
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    {col.label}
-                    {ordenando && direcao && (
-                      <span className="text-[#1b4332]">
-                        {direcao === 'asc' ? (
-                          <ChevronUp size={14} />
-                        ) : (
-                          <ChevronDown size={14} />
-                        )}
-                      </span>
-                    )}
-                  </span>
-                </th>
-              );
-            })}
+    <TabelaScroll cabecalho={cabecalho} rodape={rodape} alturaMax="55vh">
+      <tbody className="divide-y divide-gray-200 text-gray-800">
+        {listaOrdenada.length === 0 ? (
+          <tr>
+            <td colSpan={colunas.length + 1} className="p-8 text-center text-gray-500 italic">
+              Nenhum usuário cadastrado.
+            </td>
           </tr>
-        </thead>
-
-        <tbody className="divide-y divide-gray-200 text-gray-800">
-          {listaOrdenada.length === 0 ? (
-            <tr>
+        ) : (
+          listaOrdenada.map((u: any) => (
+            <tr
+              key={u.id}
+              className="hover:bg-blue-50 transition-colors cursor-pointer"
+              onDoubleClick={() => onCliqueDuplo(u)}
+            >
               <td
-                colSpan={colunas.length + 1}
-                className="p-8 text-center text-gray-500 italic"
+                className="p-3 text-center border-r border-gray-100"
+                onClick={(e) => e.stopPropagation()}
               >
-                Nenhum usuário cadastrado.
+                <input
+                  type="checkbox"
+                  checked={selecionados.includes(u.id)}
+                  onChange={() => onToggleSelecao(u.id)}
+                  className="w-4 h-4 cursor-pointer"
+                />
               </td>
-            </tr>
-          ) : (
-            listaOrdenada.map((u: any) => (
-              <tr
-                key={u.id}
-                className="hover:bg-blue-50 transition-colors cursor-pointer"
-                onDoubleClick={() => onCliqueDuplo(u)}
-              >
-                <td
-                  className="p-3 text-center border-r border-gray-100"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selecionados.includes(u.id)}
-                    onChange={() => onToggleSelecao(u.id)}
-                    className="w-4 h-4 cursor-pointer"
-                  />
-                </td>
 
-                {colunas.map((col) => (
-                  <td key={col.id} className="p-3 border-r border-gray-100">
-                    {renderCelula(u, col.id)}
-                  </td>
-                ))}
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+              {colunas.map((col) => (
+                <td key={col.id} className="p-3 border-r border-gray-100">
+                  {renderCelula(u, col.id)}
+                </td>
+              ))}
+            </tr>
+          ))
+        )}
+      </tbody>
+    </TabelaScroll>
   );
 }

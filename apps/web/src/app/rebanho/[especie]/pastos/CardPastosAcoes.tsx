@@ -1,27 +1,34 @@
 'use client';
 
 // ==========================================
-// IMPORTAÇÕES
+// JANELA DE AÇÕES DO PASTO
+// - Animais do pasto, cabeças, peso, taxa de lotação
+// - Adicionar animais (modal com validação sanitária no backend)
+// - Retirar animal individual
+// - Mover lote inteiro para outro pasto
 // ==========================================
-import { X, Pencil, Trash2, Warehouse, Lock, AlertTriangle, PauseCircle, Ruler, PawPrint } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { X, Pencil, Trash2, Fence, Lock, AlertTriangle, PauseCircle, Ruler, PawPrint, ArrowRightLeft, Plus } from 'lucide-react';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
 import { temaCardPasto } from './helpersPastos';
+import { pedir } from '@/utils/api';
+import ModalSelecaoAnimais, { ItemSelecao } from '@/components/rebanho/ModalSelecaoAnimais';
+import ModalSelecaoDestino, { OpcaoDestino } from '@/components/rebanho/ModalSelecaoDestino';
 
-// ==========================================
-// COMPONENTE (CARD DE AÇÕES — abre no clique duplo)
-// ==========================================
 export default function CardPastosAcoes({
   pasto,
   unidadeAreaEspecie,
   onFechar,
   onEditar,
   onExcluir,
+  onAtualizar,
 }: {
   pasto: any;
   unidadeAreaEspecie?: string | null;
   onFechar: () => void;
   onEditar: (pasto: any) => void;
   onExcluir: (pasto: any) => void;
+  onAtualizar?: () => void;
 }) {
   const { formatarAreaEspecie } = useUnidades();
   const bloqueado = String(pasto.status).toUpperCase() === 'BLOQUEADO';
@@ -29,10 +36,112 @@ export default function CardPastosAcoes({
   const finalidade = String(pasto.finalidade || 'EM PRODUCAO').toUpperCase();
   const tema = temaCardPasto(pasto);
 
+  const [animais, setAnimais] = useState<any[]>([]);
+  const [animaisTodos, setAnimaisTodos] = useState<any[]>([]);
+  const [lotes, setLotes] = useState<any[]>([]);
+  const [pastosDestino, setPastosDestino] = useState<any[]>([]);
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  // Modais
+  const [modalAddAnimais, setModalAddAnimais] = useState(false);
+  const [modalMoverLote, setModalMoverLote] = useState(false);
+  const [loteParaMover, setLoteParaMover] = useState<any | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      const det = await pedir(`pastos/${pasto.id}/animais`);
+      setAnimais(det.animais || []);
+      const todos = await pedir('animais');
+      setAnimaisTodos(todos);
+      const ls = await pedir('lotes');
+      setLotes(ls);
+      const ps = await pedir('pastos');
+      setPastosDestino(ps);
+    } catch {}
+  }, [pasto.id]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const totalCabecas = animais.reduce((acc, a) => acc + (a.quantidade || 1), 0);
+  const pesoTotal = animais.reduce((acc, a) => acc + (a.peso || 0) * (a.quantidade || 1), 0);
+  const hectares = pasto.hectares || 0;
+  const taxaLotacao = hectares > 0 ? (pesoTotal / 450) / hectares : 0;
+
+  const lotesNoPasto = lotes.filter((l) => animais.some((a) => a.loteId === l.id));
+
+  // Retira um animal do pasto
+  const retirarAnimal = async (animalId: string) => {
+    setErro('');
+    setOcupado(true);
+    try {
+      const res = await fetch(`/api/animais/${animalId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pastoId: null }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Erro ao retirar animal.');
+      }
+      await carregar();
+      onAtualizar?.();
+    } catch (e: any) {
+      setErro(e.message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  // Itens disponíveis para adicionar ao pasto
+  const itensAdd: ItemSelecao[] = useMemo(() => {
+    return animaisTodos
+      .filter((a) => a.pastoId !== pasto.id)
+      .map((a) => ({
+        id: a.id,
+        titulo: `${a.identificacao}${a.nome ? ` — ${a.nome}` : ''}`,
+        subtitulo: `${a.situacao || ''}${a.pasto?.nome ? ` · ${a.pasto.nome}` : ''}`,
+        desabilitado: a.status === 'INATIVO',
+        motivo: a.status === 'INATIVO' ? 'Animal inativo' : undefined,
+      }));
+  }, [animaisTodos, pasto.id]);
+
+  const salvarAddAnimais = async (ids: string[]) => {
+    await pedir(`pastos/${pasto.id}/animais`, 'POST', { animaisIds: ids });
+    setModalAddAnimais(false);
+    await carregar();
+    onAtualizar?.();
+  };
+
+  // Mover lote inteiro para outro pasto
+  const opcoesPastoDestino: OpcaoDestino[] = useMemo(
+    () =>
+      pastosDestino
+        .filter((p) => p.id !== pasto.id)
+        .map((p) => ({
+          id: p.id,
+          nome: p.nome,
+          detalhe: p._count?.animais != null ? `${p._count.animais} animal(is)` : undefined,
+          desabilitado: String(p.status).toUpperCase() === 'BLOQUEADO',
+          motivo: String(p.status).toUpperCase() === 'BLOQUEADO' ? 'Pasto BLOQUEADO não recebe animais.' : undefined,
+        })),
+    [pastosDestino, pasto.id]
+  );
+
+  const confirmarMoverLote = async (pastoDestinoId: string | null) => {
+    if (!loteParaMover) return;
+    await pedir(`lotes/${loteParaMover.id}/mover-pasto`, 'POST', { pastoDestinoId });
+    setModalMoverLote(false);
+    setLoteParaMover(null);
+    await carregar();
+    onAtualizar?.();
+  };
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-gray-100 relative">
-
+      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-gray-100 relative">
         {/* CABEÇALHO */}
         <div className={`p-6 text-white relative ${tema.header}`}>
           <button
@@ -43,7 +152,7 @@ export default function CardPastosAcoes({
           </button>
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center">
-              <Warehouse size={28} className="text-white" />
+              <Fence size={28} className="text-white" />
             </div>
             <div>
               <h2 className="text-2xl font-bold">{pasto.nome}</h2>
@@ -56,9 +165,13 @@ export default function CardPastosAcoes({
 
         {/* CORPO */}
         <div className={`p-6 space-y-4 ${tema.body}`}>
-          <div className="grid grid-cols-2 gap-3">
+          {erro && (
+            <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{erro}</p>
+          )}
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-              <p className="text-[10px] text-gray-400 font-bold uppercase mb-1 flex items-center gap-1">
+              <p className="text-[10px] text-gray-600 font-bold uppercase mb-1 flex items-center gap-1">
                 <Ruler size={12} /> Área
               </p>
               <p className="text-base font-bold text-gray-900">
@@ -66,31 +179,28 @@ export default function CardPastosAcoes({
               </p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-              <p className="text-[10px] text-gray-400 font-bold uppercase mb-1 flex items-center gap-1">
-                <PawPrint size={12} /> Animais
+              <p className="text-[10px] text-gray-600 font-bold uppercase mb-1 flex items-center gap-1">
+                <PawPrint size={12} /> Cabeças
               </p>
-              <p className="text-base font-bold text-gray-900">{pasto._count?.animais ?? 0}</p>
+              <p className="text-base font-bold text-gray-900">{totalCabecas}</p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-              <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Situação</p>
-              <p className="text-sm font-bold text-gray-900">{pasto.situacao}</p>
+              <p className="text-[10px] text-gray-600 font-bold uppercase mb-1">Peso total</p>
+              <p className="text-base font-bold text-gray-900">{pesoTotal.toFixed(1)} kg</p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-              <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Status</p>
-              <p className={`text-sm font-bold ${bloqueado ? 'text-red-700' : descanso ? 'text-slate-600' : 'text-[#1b4332]'}`}>
-                {pasto.status}
-              </p>
+              <p className="text-[10px] text-gray-600 font-bold uppercase mb-1">Taxa de lotação</p>
+              <p className="text-base font-bold text-gray-900">{taxaLotacao.toFixed(2)} UA/ha</p>
             </div>
           </div>
 
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-            <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Espécies</p>
+            <p className="text-[10px] text-gray-600 font-bold uppercase mb-1">Espécies</p>
             <p className="text-sm font-bold text-gray-900">
               {(pasto.especies || []).map((e: any) => e.nome).join(', ') || '-'}
             </p>
           </div>
 
-          {/* ALERTAS */}
           {bloqueado && (
             <div className="flex items-start gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
               <Lock size={14} className="mt-0.5 shrink-0" />
@@ -113,6 +223,65 @@ export default function CardPastosAcoes({
               </span>
             </div>
           )}
+
+          {/* ANIMAIS DO PASTO */}
+          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-bold text-gray-800">
+                Animais neste pasto ({animais.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalAddAnimais(true)}
+                className="flex items-center gap-1 text-xs font-bold text-[#1b4332] hover:text-[#2d6a4f]"
+              >
+                <Plus size={14} /> Adicionar animais
+              </button>
+            </div>
+            {animais.length === 0 ? (
+              <p className="text-xs text-gray-500 italic">Nenhum animal neste pasto.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100 text-sm max-h-48 overflow-y-auto">
+                {animais.map((a) => (
+                  <li key={a.id} className="py-2 flex items-center justify-between gap-2">
+                    <span>
+                      <strong>{a.identificacao}</strong>
+                      {a.nome ? ` — ${a.nome}` : ''}
+                      {a.lote?.nome ? ` · ${a.lote.nome}` : ''}
+                    </span>
+                    <button
+                      onClick={() => retirarAnimal(a.id)}
+                      disabled={ocupado}
+                      className="text-xs font-bold text-red-600 hover:text-red-800 disabled:opacity-50"
+                    >
+                      Retirar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* MOVER LOTE INTEIRO */}
+          {lotesNoPasto.length > 0 && (
+            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-2">
+              <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                <ArrowRightLeft size={14} /> Mover lote inteiro para outro pasto
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {lotesNoPasto.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => { setLoteParaMover(l); setModalMoverLote(true); }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold border border-[#1b4332] text-[#1b4332] hover:bg-[#1b4332] hover:text-white"
+                  >
+                    {l.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* RODAPÉ */}
@@ -131,6 +300,31 @@ export default function CardPastosAcoes({
           </button>
         </div>
 
+        {/* MODAL ADICIONAR ANIMAIS */}
+        {modalAddAnimais && (
+          <ModalSelecaoAnimais
+            titulo={`Adicionar animais a ${pasto.nome}`}
+            subtitulo="Animais incompatíveis com a regra sanitária do pasto serão recusados."
+            placeholderBusca="Buscar animal..."
+            itens={itensAdd}
+            onConfirmar={salvarAddAnimais}
+            onFechar={() => setModalAddAnimais(false)}
+          />
+        )}
+
+        {/* MODAL MOVER LOTE */}
+        {modalMoverLote && loteParaMover && (
+          <ModalSelecaoDestino
+            titulo={`Mover lote ${loteParaMover.nome} para pasto`}
+            subtitulo="Todos os animais do lote vão para o pasto escolhido."
+            placeholderBusca="Buscar pasto..."
+            opcoes={opcoesPastoDestino}
+            permitirSemDestino
+            rotuloSemDestino="Sem pasto"
+            onConfirmar={confirmarMoverLote}
+            onFechar={() => { setModalMoverLote(false); setLoteParaMover(null); }}
+          />
+        )}
       </div>
     </div>
   );

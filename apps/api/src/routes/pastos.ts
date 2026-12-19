@@ -13,41 +13,66 @@ const FINALIDADES_VALIDAS = ['EM PRODUCAO', 'QUARENTENA', 'TRATAMENTO', 'ISOLAME
 
 function normalizarFinalidade(finalidade: any): string {
   const f = String(finalidade || '').toUpperCase().trim();
-
   if (FINALIDADES_VALIDAS.includes(f)) return f;
-
-  // Aceita variações com acento/legado
   if (f === 'EM PRODUÇÃO' || f === 'PRODUCAO' || f === 'PRODUÇÃO' || f === 'ATIVO') {
     return 'EM PRODUCAO';
   }
-
   return 'EM PRODUCAO';
+}
+
+// ==========================================
+// REGRA SANITÁRIA: o pasto aceita o animal?
+// ==========================================
+function pastoAceitaAnimal(pasto: any, situacao: string, especieId: string): { ok: boolean; motivo?: string } {
+  if (!pasto) return { ok: false, motivo: 'Pasto não encontrado.' };
+  if (String(pasto.status).toUpperCase() === 'BLOQUEADO') {
+    return { ok: false, motivo: 'Pasto BLOQUEADO não recebe animais.' };
+  }
+  const temEspecie = (pasto.especies || []).some((e: any) => e.id === especieId);
+  if (!temEspecie) return { ok: false, motivo: 'Pasto não é compatível com a espécie.' };
+
+  const fin = String(pasto.finalidade || 'EM PRODUCAO').toUpperCase();
+  const sit = String(situacao || '').toUpperCase();
+  const saudavel = sit === 'SAUDÁVEL';
+  const quarentena = sit === 'EM QUARENTENA';
+  const tratamento = sit === 'EM TRATAMENTO';
+
+  if (fin === 'EM PRODUCAO' || fin === 'ATIVO') {
+    return saudavel ? { ok: true } : { ok: false, motivo: 'Pasto EM PRODUCAO só recebe animal SAUDÁVEL.' };
+  }
+  if (fin === 'QUARENTENA') {
+    return quarentena ? { ok: true } : { ok: false, motivo: 'Pasto de QUARENTENA só recebe animal EM QUARENTENA.' };
+  }
+  if (fin === 'TRATAMENTO') {
+    return tratamento ? { ok: true } : { ok: false, motivo: 'Pasto de TRATAMENTO só recebe animal EM TRATAMENTO.' };
+  }
+  if (fin === 'ISOLAMENTO') {
+    return quarentena || tratamento
+      ? { ok: true }
+      : { ok: false, motivo: 'Pasto de ISOLAMENTO só recebe EM QUARENTENA ou EM TRATAMENTO.' };
+  }
+  return { ok: true };
 }
 
 export default function pastosRoutes(prisma: PrismaClient) {
   const router = Router();
 
   // ==========================================
-  // ROTA GET: LISTAR PASTOS
+  // GET / — LISTAR PASTOS
   // ==========================================
   router.get('/', async (req, res) => {
     try {
       const { status, especie } = req.query;
       const where: any = { deletado: false };
 
-      // Filtro por status (ATIVO, INATIVO, BLOQUEADO)
       if (status) where.status = String(status).toUpperCase();
-
-      // Filtro por espécie (funciona para monocultura e multicultura)
       if (especie) {
         where.especies = { some: { id: String(especie).toUpperCase() } };
       }
 
       const pastos = await prisma.pasto.findMany({
         where,
-        include: {
-          especies: true,
-        },
+        include: { especies: true },
       });
       // Conta cabeças, não registros: um grupo vale pela sua quantidade
       const cabecas = await cabecasPorPasto(prisma);
@@ -59,20 +84,130 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTA POST: CRIAR PASTO (tipo calculado automaticamente)
+  // GET /:id/animais — LISTAR ANIMAIS DO PASTO
+  // ==========================================
+  router.get('/:id/animais', async (req, res) => {
+    try {
+      const pasto = await prisma.pasto.findFirst({
+        where: { id: req.params.id, deletado: false },
+        include: { especies: true },
+      });
+      if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
+
+      const animais = await prisma.animal.findMany({
+        where: { pastoId: pasto.id, deletado: false },
+        include: { raca: true, categoria: true, lote: true },
+        orderBy: { identificacao: 'asc' },
+      });
+
+      res.json({
+        pasto,
+        animais,
+        totalCabecas: animais.reduce((acc, a) => acc + (a.quantidade || 1), 0),
+      });
+    } catch (error) {
+      console.error('Erro ao listar animais do pasto:', error);
+      res.status(500).json({ error: 'Erro ao listar animais do pasto.' });
+    }
+  });
+
+  // ==========================================
+  // POST /:id/animais — ADICIONAR ANIMAIS AO PASTO
+  // Valida a regra sanitária de cada animal contra o pasto.
+  // ==========================================
+  router.post('/:id/animais', async (req, res) => {
+    try {
+      const pasto = await prisma.pasto.findFirst({
+        where: { id: req.params.id, deletado: false },
+        include: { especies: true },
+      });
+      if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
+
+      const animaisIds: string[] = Array.isArray(req.body?.animaisIds)
+        ? [...new Set(req.body.animaisIds.map(String))]
+        : [];
+      if (animaisIds.length === 0) {
+        return res.status(400).json({ error: 'Selecione pelo menos um animal.' });
+      }
+
+      const animais = await prisma.animal.findMany({
+        where: { id: { in: animaisIds }, deletado: false },
+        select: { id: true, identificacao: true, situacao: true, especieId: true, status: true },
+      });
+      if (animais.length !== animaisIds.length) {
+        return res.status(400).json({ error: 'Algum animal não existe mais. Atualize a lista.' });
+      }
+
+      const impedimentos: string[] = [];
+      for (const a of animais) {
+        if (a.status === 'INATIVO') {
+          impedimentos.push(`${a.identificacao}: animal inativo.`);
+          continue;
+        }
+        const check = pastoAceitaAnimal(pasto, a.situacao, a.especieId);
+        if (!check.ok) impedimentos.push(`${a.identificacao}: ${check.motivo}`);
+      }
+
+      if (impedimentos.length > 0) {
+        return res.status(400).json({
+          error: 'Alguns animais não podem entrar neste pasto.',
+          impedimentos,
+        });
+      }
+
+      await prisma.animal.updateMany({
+        where: { id: { in: animaisIds } },
+        data: { pastoId: pasto.id },
+      });
+
+      res.json({ message: `${animais.length} animal(is) adicionado(s) ao pasto ${pasto.nome}.` });
+    } catch (error) {
+      console.error('Erro ao adicionar animais ao pasto:', error);
+      res.status(500).json({ error: 'Erro ao adicionar animais ao pasto.' });
+    }
+  });
+
+  // ==========================================
+  // DELETE /:id/animais — RETIRAR ANIMAIS DO PASTO
+  // ==========================================
+  router.delete('/:id/animais', async (req, res) => {
+    try {
+      const pasto = await prisma.pasto.findFirst({
+        where: { id: req.params.id, deletado: false },
+      });
+      if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
+
+      const animaisIds: string[] = Array.isArray(req.body?.animaisIds)
+        ? [...new Set(req.body.animaisIds.map(String))]
+        : [];
+      if (animaisIds.length === 0) {
+        return res.status(400).json({ error: 'Selecione pelo menos um animal.' });
+      }
+
+      const result = await prisma.animal.updateMany({
+        where: { id: { in: animaisIds }, pastoId: pasto.id, deletado: false },
+        data: { pastoId: null },
+      });
+
+      res.json({ message: `${result.count} animal(is) retirado(s) do pasto ${pasto.nome}.` });
+    } catch (error) {
+      console.error('Erro ao retirar animais do pasto:', error);
+      res.status(500).json({ error: 'Erro ao retirar animais do pasto.' });
+    }
+  });
+
+  // ==========================================
+  // POST / — CRIAR PASTO (tipo calculado automaticamente)
   // ==========================================
   router.post('/', async (req, res) => {
     try {
       const { nome, hectares, situacao, especiesIds, finalidade } = req.body;
 
-      // Validação: precisa ter pelo menos uma espécie
       if (!especiesIds || especiesIds.length === 0) {
         return res.status(400).json({ error: 'Selecione pelo menos uma espécie para o pasto.' });
       }
 
-      // O sistema define o tipo automaticamente
       const tipoCalculado = especiesIds.length === 1 ? 'MONOCULTURA' : 'MULTICULTURA';
-
       const statusCalculado = calcularStatusPasto(situacao);
       const finalidadeCalculada = normalizarFinalidade(finalidade);
       const nomeFormatado = String(nome || '').trim().toUpperCase();
@@ -90,9 +225,7 @@ export default function pastosRoutes(prisma: PrismaClient) {
           finalidade: finalidadeCalculada,
           situacao: String(situacao || '').toUpperCase(),
           status: statusCalculado,
-          especies: {
-            connect: especiesIds.map((id: string) => ({ id })),
-          },
+          especies: { connect: especiesIds.map((id: string) => ({ id })) },
         },
       });
       res.status(201).json(novoPasto);
@@ -103,14 +236,13 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTA PUT: EDITAR PASTO (tipo recalculado automaticamente)
+  // PUT /:id — EDITAR PASTO (tipo recalculado automaticamente)
   // ==========================================
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
       const { nome, hectares, situacao, especiesIds, finalidade } = req.body;
 
-      // Validação: precisa ter pelo menos uma espécie
       if (!especiesIds || especiesIds.length === 0) {
         return res.status(400).json({ error: 'Selecione pelo menos uma espécie para o pasto.' });
       }
@@ -143,12 +275,11 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTA POST: MOVER VÁRIOS PASTOS PARA A LIXEIRA
-  // Ou todos são excluídos, ou nenhum
+  // POST /excluir-massa — MOVER VÁRIOS PASTOS PARA A LIXEIRA
   // ==========================================
   router.post('/excluir-massa', async (req, res) => {
     try {
-      const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))] as string[] : [];
+      const ids = Array.isArray(req.body?.ids) ? ([...new Set(req.body.ids.map(String))] as string[]) : [];
       if (ids.length === 0) {
         return res.status(400).json({ error: 'Selecione pelo menos um pasto.' });
       }
@@ -181,11 +312,10 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTA DELETE: MOVER PASTO PARA A LIXEIRA
+  // DELETE /:id — MOVER PASTO PARA A LIXEIRA
   // ==========================================
   router.delete('/:id', async (req, res) => {
     try {
-      // Verifica se há animais no pasto antes de excluir
       const animais = await prisma.animal.findMany({
         where: { pastoId: req.params.id, deletado: false },
       });
@@ -196,7 +326,6 @@ export default function pastosRoutes(prisma: PrismaClient) {
         });
       }
 
-      // Soft Delete
       await prisma.pasto.update({
         where: { id: req.params.id },
         data: { deletado: true, deletadoEm: new Date() },

@@ -5,13 +5,13 @@
 // ==========================================
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import TabelaScroll from '@/components/TabelaScroll';
 import {
   Coluna,
   ColunaId,
   COLUNAS_PADRAO,
   LS_COLUNAS,
   LS_ORDEM,
-  colunasDoRegistro,
 } from './colunasAnimais';
 import { calcularIdade, getSituacaoColor } from './helpers';
 
@@ -26,8 +26,11 @@ type TabelaAnimaisProps = {
   onCliqueDuplo: (animal: any) => void;
   formatarPeso: (pesoKg: number | null | undefined) => string;
   rotuloSemPasto: string;
-  registro: string; // o tipo que predomina na lista
+  registro?: string;
   formularioConfig?: any;
+  valorPorKg?: number | null;
+  // Rodapé sticky (ações em massa) injetado pelo container
+  rodape?: React.ReactNode;
 };
 
 // ==========================================
@@ -43,29 +46,24 @@ export default function TabelaAnimais({
   rotuloSemPasto,
   registro,
   formularioConfig,
+  valorPorKg,
+  rodape,
 }: TabelaAnimaisProps) {
   const lista = animais || [];
 
-  // ------------------------------------------
-  // ESTADO: COLUNAS + ORDENAÇÃO (3 cliques)
-  // ------------------------------------------
   const [colunas, setColunas] = useState<Coluna[]>(COLUNAS_PADRAO);
   const [colunaOrdenacao, setColunaOrdenacao] = useState<ColunaId | null>(null);
   const [direcao, setDirecao] = useState<'asc' | 'desc' | null>(null);
   const [colunaArrastando, setColunaArrastando] = useState<ColunaId | null>(null);
 
-  // ------------------------------------------
-  // CARREGA PREFERÊNCIAS DO LOCALSTORAGE
-  // ------------------------------------------
+  // Carrega preferências do localStorage
   useEffect(() => {
     try {
       const salvoColunas = localStorage.getItem(LS_COLUNAS);
       if (salvoColunas) {
         const ids: ColunaId[] = JSON.parse(salvoColunas);
         const mapa = new Map(COLUNAS_PADRAO.map((c) => [c.id, c]));
-        const reordenadas = ids
-          .map((id) => mapa.get(id))
-          .filter((c): c is Coluna => !!c);
+        const reordenadas = ids.map((id) => mapa.get(id)).filter((c): c is Coluna => !!c);
         for (const c of COLUNAS_PADRAO) {
           if (!reordenadas.find((r) => r.id === c.id)) reordenadas.push(c);
         }
@@ -78,14 +76,9 @@ export default function TabelaAnimais({
         if (coluna) setColunaOrdenacao(coluna);
         if (dir === 'asc' || dir === 'desc') setDirecao(dir);
       }
-    } catch {
-      // ignora erro de parse
-    }
+    } catch {}
   }, []);
 
-  // ------------------------------------------
-  // PERSISTE SEMPRE QUE MUDAR
-  // ------------------------------------------
   useEffect(() => {
     try {
       localStorage.setItem(LS_COLUNAS, JSON.stringify(colunas.map((c) => c.id)));
@@ -101,9 +94,7 @@ export default function TabelaAnimais({
     } catch {}
   }, [colunaOrdenacao, direcao]);
 
-  // ------------------------------------------
-  // DRAG & DROP DAS COLUNAS (sem grip)
-  // ------------------------------------------
+  // Drag & drop das colunas (cabeçalho inteiro é arrastável; sem grip)
   const handleDragStartColuna = (id: ColunaId) => setColunaArrastando(id);
 
   const handleDragOverColuna = (e: React.DragEvent, idAlvo: ColunaId) => {
@@ -124,9 +115,7 @@ export default function TabelaAnimais({
 
   const handleDragEndColuna = () => setColunaArrastando(null);
 
-  // ------------------------------------------
-  // ORDENAÇÃO COM 3 CLIQUES (asc -> desc -> none)
-  // ------------------------------------------
+  // Ordenação em 3 cliques (asc -> desc -> sem)
   const handleOrdenar = (id: ColunaId) => {
     if (colunaOrdenacao !== id) {
       setColunaOrdenacao(id);
@@ -141,9 +130,16 @@ export default function TabelaAnimais({
     }
   };
 
-  // ------------------------------------------
-  // VALOR DE ORDENAÇÃO POR COLUNA
-  // ------------------------------------------
+  // Valor estimado do animal
+  const valorEstimado = (animal: any): number | null => {
+    const precoKg = animal.categoria?.valorPorKg ?? valorPorKg ?? null;
+    const base = precoKg && animal.peso ? Number(animal.peso) * Number(precoKg) : null;
+    const agregado = animal.valorAgregado ? Number(animal.valorAgregado) : 0;
+    if (base !== null) return base + agregado;
+    return agregado > 0 ? agregado : null;
+  };
+
+  // Valor para ordenação por coluna
   const valorOrdenacao = (animal: any, coluna: ColunaId): string | number => {
     switch (coluna) {
       case 'identificacao':
@@ -160,12 +156,12 @@ export default function TabelaAnimais({
         return animal.dataNascimento ? new Date(animal.dataNascimento).getTime() : 0;
       case 'peso':
         return Number(animal.peso) || 0;
+      case 'valor':
+        return valorEstimado(animal) ?? 0;
       case 'pasto':
         return String(animal.pasto?.nome || rotuloSemPasto);
       case 'lote':
         return String(animal.lote?.nome || '');
-      case 'quantidade':
-        return Number(animal.quantidade) || 0;
       case 'situacao':
         return String(animal.situacao || '');
       default:
@@ -173,9 +169,6 @@ export default function TabelaAnimais({
     }
   };
 
-  // ------------------------------------------
-  // LISTA ORDENADA
-  // ------------------------------------------
   const listaOrdenada = useMemo(() => {
     if (!colunaOrdenacao || !direcao) return lista;
 
@@ -191,11 +184,9 @@ export default function TabelaAnimais({
       return direcao === 'asc' ? cmp : -cmp;
     });
     return arr;
-  }, [lista, colunaOrdenacao, direcao, rotuloSemPasto]);
+  }, [lista, colunaOrdenacao, direcao, rotuloSemPasto, valorPorKg]);
 
-  // ------------------------------------------
-  // RENDER DE CÉLULA
-  // ------------------------------------------
+  // Render de cada célula
   const renderCelula = (animal: any, coluna: ColunaId) => {
     switch (coluna) {
       case 'identificacao':
@@ -216,6 +207,16 @@ export default function TabelaAnimais({
         );
       case 'peso':
         return <span className="font-medium">{formatarPeso(animal.peso)}</span>;
+      case 'valor': {
+        const v = valorEstimado(animal);
+        return (
+          <span className="font-medium">
+            {v !== null
+              ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+              : '-'}
+          </span>
+        );
+      }
       case 'pasto':
         return (
           <span className="text-blue-700 font-medium">
@@ -224,8 +225,6 @@ export default function TabelaAnimais({
         );
       case 'lote':
         return <span>{animal.lote?.nome || '-'}</span>;
-      case 'quantidade':
-        return <span>{Number(animal.quantidade).toLocaleString('pt-BR')}</span>;
       case 'situacao':
         return (
           <span
@@ -241,97 +240,84 @@ export default function TabelaAnimais({
     }
   };
 
-  const colunasVisiveis = colunasDoRegistro(colunas, registro, formularioConfig);
+  // Cabeçalho da tabela (thead) — usado pelo TabelaScroll (sticky)
+  const cabecalho = (
+    <tr className="border-b border-gray-200">
+      <th className="p-3 w-10 text-center border-r border-gray-200">
+        <input
+          type="checkbox"
+          checked={lista.length > 0 && selecionados.length === lista.length}
+          onChange={onToggleTodos}
+          className="w-4 h-4 cursor-pointer"
+        />
+      </th>
 
-  // ------------------------------------------
-  // RENDERIZAÇÃO
-  // ------------------------------------------
+      {colunas.map((col) => {
+        const ordenando = colunaOrdenacao === col.id;
+        return (
+          <th
+            key={col.id}
+            draggable
+            onDragStart={() => handleDragStartColuna(col.id)}
+            onDragOver={(e) => handleDragOverColuna(e, col.id)}
+            onDragEnd={handleDragEndColuna}
+            onClick={() => handleOrdenar(col.id)}
+            title="Clique para ordenar (3 cliques) · Arraste para reordenar a coluna"
+            className={`p-3 font-semibold border-r border-gray-200 select-none cursor-grab active:cursor-grabbing transition-colors hover:bg-gray-200 ${
+              colunaArrastando === col.id ? 'opacity-50 bg-gray-200' : ''
+            }`}
+          >
+            <span className="inline-flex items-center gap-1">
+              {col.label}
+              {ordenando && direcao && (
+                <span className="text-[#1b4332]">
+                  {direcao === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </span>
+              )}
+            </span>
+          </th>
+        );
+      })}
+    </tr>
+  );
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm border-collapse">
-        <thead>
-          <tr className="bg-gray-100 text-gray-700 border-b-2 border-gray-300">
-            <th className="p-3 w-10 text-center border-r border-gray-200">
-              <input
-                type="checkbox"
-                checked={lista.length > 0 && selecionados.length === lista.length}
-                onChange={onToggleTodos}
-                className="w-4 h-4 cursor-pointer"
-              />
-            </th>
-
-            {colunasVisiveis.map((col) => {
-              const ordenando = colunaOrdenacao === col.id;
-              return (
-                <th
-                  key={col.id}
-                  draggable
-                  onDragStart={() => handleDragStartColuna(col.id)}
-                  onDragOver={(e) => handleDragOverColuna(e, col.id)}
-                  onDragEnd={handleDragEndColuna}
-                  onClick={() => handleOrdenar(col.id)}
-                  title="Clique para ordenar (3 cliques) · Arraste para reordenar a coluna"
-                  className={`p-3 font-semibold border-r border-gray-200 select-none cursor-grab active:cursor-grabbing transition-colors hover:bg-gray-200 ${
-                    colunaArrastando === col.id ? 'opacity-50 bg-gray-200' : ''
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    {col.label}
-                    {ordenando && direcao && (
-                      <span className="text-[#1b4332]">
-                        {direcao === 'asc' ? (
-                          <ChevronUp size={14} />
-                        ) : (
-                          <ChevronDown size={14} />
-                        )}
-                      </span>
-                    )}
-                  </span>
-                </th>
-              );
-            })}
+    <TabelaScroll cabecalho={cabecalho} rodape={rodape}>
+      <tbody className="divide-y divide-gray-200 text-gray-800">
+        {listaOrdenada.length === 0 ? (
+          <tr>
+            <td colSpan={colunas.length + 1} className="p-8 text-center text-gray-500 italic">
+              Nenhum animal encontrado.
+            </td>
           </tr>
-        </thead>
-
-        <tbody className="divide-y divide-gray-200 text-gray-800">
-          {listaOrdenada.length === 0 ? (
-            <tr>
+        ) : (
+          listaOrdenada.map((animal: any) => (
+            <tr
+              key={animal.id}
+              className="hover:bg-blue-50 transition-colors cursor-pointer"
+              onDoubleClick={() => onCliqueDuplo(animal)}
+            >
               <td
-                colSpan={colunasVisiveis.length + 1}
-                className="p-8 text-center text-gray-500 italic"
+                className="p-3 text-center border-r border-gray-100"
+                onClick={(e) => e.stopPropagation()}
               >
-                Nenhum registro encontrado.
+                <input
+                  type="checkbox"
+                  checked={selecionados.includes(animal.id)}
+                  onChange={() => onToggleSelecao(animal.id)}
+                  className="w-4 h-4 cursor-pointer"
+                />
               </td>
-            </tr>
-          ) : (
-            listaOrdenada.map((animal: any) => (
-              <tr
-                key={animal.id}
-                className="hover:bg-blue-50 transition-colors cursor-pointer"
-                onDoubleClick={() => onCliqueDuplo(animal)}
-              >
-                <td
-                  className="p-3 text-center border-r border-gray-100"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selecionados.includes(animal.id)}
-                    onChange={() => onToggleSelecao(animal.id)}
-                    className="w-4 h-4 cursor-pointer"
-                  />
-                </td>
 
-                {colunasVisiveis.map((col) => (
-                  <td key={col.id} className="p-3 border-r border-gray-100">
-                    {renderCelula(animal, col.id)}
-                  </td>
-                ))}
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+              {colunas.map((col) => (
+                <td key={col.id} className="p-3 border-r border-gray-100">
+                  {renderCelula(animal, col.id)}
+                </td>
+              ))}
+            </tr>
+          ))
+        )}
+      </tbody>
+    </TabelaScroll>
   );
 }

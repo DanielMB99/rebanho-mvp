@@ -144,3 +144,91 @@ apps/web/src/components/
 | Insumos, estoque e aplicação | Implementado; alerta de validade pendente |
 | Funcionários e pagamentos | Implementado |
 | Plantação, maquinário, receitas | Tabela no banco e tela "em breve", sem API |
+
+
+//========================================================================
+//========================= DANIEL BARROS ================================
+//=========================== 18/12/2026 =================================
+
+
+## Complemento — Sanidade (vacinas, medicamentos, vermífugos)
+
+- **Cadastro/estoque:** a aplicação sanitária usa o insumo do módulo `REBANHO` (categorias `VACINA`, `MEDICAMENTO`, `VERMÍFUGO`). Consome o estoque pelo custo médio e gera `Despesa` + `ParcelaCusto`, com as mesmas cadeias e rateios dos insumos.
+- **Destino:** animal, grupo, lote, ciclo, pasto ou todos os animais da espécie. No modal, o destino é escolhido por nome (brinco/nome, nome do lote/pasto), não por ID.
+- **Carência e próxima dose:** `carenciaDias` e `proximaDose` podem vir do insumo (`dadosExtras.periodoDeCarenciaDias` / `periodicidadeDias`) ou ser informados na aplicação. A tela mostra "Em carência" / "Liberado" e destaca próxima dose atrasada.
+- **Desfazer:** devolve quantidade/valor ao estoque e cancela a despesa (`DELETE /api/sanidade/:id`), com confirmação.
+- **Colmeias:** continuam no módulo próprio (`/api/colmeias`), com rainhas e revisões; a Sanidade Geral não substitui o painel de colmeias.
+- **Regras puras:** `apps/api/src/sanidade/regras.ts` (carencia, proxima dose, alertas).
+- **Rotas:** `GET/POST/DELETE /api/sanidade`, `GET /api/sanidade/alertas`, `GET /api/sanidade/opcoes`.
+- **Tela:** `apps/web/src/components/rebanho/sanidade/ControleSanitario.tsx` (orquestrador), `CardsResumoSanidade`, `TabelaSanidade`, `ModalNovaAplicacao`, `helpers.ts`, `tipos.ts`.
+
+## Complemento — Lotes, Ciclos e Movimentação entre pastos
+
+- **Ciclo no lote:** o ciclo passou a ser do **lote** (`Lote.cicloId`); um ciclo agrupa vários lotes. O campo `Animal.cicloId` foi mantido por compatibilidade, mas o ciclo efetivo vem do lote.
+- **Membros do ciclo:** a tela de Ciclos lista **lotes** como membros (não animais). Na tabela, a coluna de membros alterna a visão: **Lotes → Pastos → Animais** (clique no cabeçalho da coluna).
+- **Lote:** formulário tem campo **Ciclo** (opcional). O lote continua com membros = animais.
+- **Mover lote entre pastos:** `POST /api/lotes/:id/mover-pasto` move todos os animais do lote para um pasto (ou "sem pasto"), validando a regra sanitária de cada animal contra o pasto destino. Se algum impedir, bloqueia tudo e lista os impedimentos. Registra `MovimentacaoLote` (origem, destino, data).
+- **Histórico:** `GET /api/lotes/:id/movimentacoes` lista as movimentações do lote.
+- **Exclusão:** lote só é excluído se não tiver animais; ciclo só se não tiver lotes (ou encerre antes).
+- **Tela:** `GerenciarAgrupamentos` atende Lotes e Ciclos; `CardLotes` (ícone `Warehouse`) e `CardPastos` (ícone `Fence`).
+
+## Complemento — Pastos com animais e ações
+
+- **Animais do pasto:** `GET /api/pastos/:id/animais` lista os animais, cabeças e peso.
+- **Adicionar animais:** `POST /api/pastos/:id/animais` (recebe `{ animaisIds }`) com validação sanitária (pasto BLOQUEADO não recebe; EM PRODUCAO só SAUDÁVEL; QUARENTENA só EM QUARENTENA; TRATAMENTO só EM TRATAMENTO; ISOLAMENTO recebe QUARENTENA ou TRATAMENTO; sempre compatibilidade de espécie).
+- **Retirar animais:** `DELETE /api/pastos/:id/animais` (recebe `{ animaisIds }`) seta `pastoId = null`.
+- **Tela do pasto (`CardPastosAcoes`):** mostra cabeças, peso total, taxa de lotação (UA/ha), lista de animais, botão "Adicionar animais" (modal com busca) e "Mover lote inteiro" para outro pasto.
+- **Ícone:** `Fence` (lucide) padronizado em cards e tabela de pastos; `Warehouse` para lotes.
+
+## Complemento — Padrão de tabelas e listas
+
+- **Tabela padrão (`TabelaScroll`):** toda tabela do sistema usa altura fixa, rolagem interna das linhas, cabeçalho sticky no topo e rodapé sticky (ações em massa) na base. Aplicado em: animais, pastos, lotes/ciclos, sanidade, insumos, funcionários, usuários e lixeiras.
+- **Cabeçalho padrão das listas:** título à esquerda; busca abaixo do título, com o filtro de status ao lado (à direita da busca); pílula `Tabela | Cards` à direita, acima do botão `+ Novo...`.
+- **Abas internas da espécie:** navegação por setas (carrossel, estilo das abas de espécies), com fundo branco e destaque na aba ativa — sem barra de rolagem horizontal.
+- **Ações em massa:** botões principais visíveis (Lote, Pasto, Criar lote, Retirar do pasto) + menu "Mais ações" (Alterar situação, Alterar categoria, Excluir selecionados). A escolha de lote/pasto abre modal com busca e contagem (`ModalSelecaoDestino`); a escolha de vários itens usa `ModalSelecaoAnimais` (busca, checkboxes, marcar visíveis, limpar).
+- **Cards:** animais, pastos e lotes no padrão moderno (cantos arredondados, faixa colorida por situação, selos em pílula, destaques de peso/idade/valor estimado, pasto/lote). Cards de animais ganharam ações (Detalhes, Editar, Lote, Pasto, Sair do lote/pasto, Sanidade).
+- **Valor estimado do animal:** peso × valor por kg (categoria ou espécie) + valor agregado; exibido na tabela, no card e na página de detalhes.
+
+## Complemento — Lixeira
+
+- **Central da lixeira:** cards arredondados por módulo (Rebanho, Plantação, Maquinário, Financeiro, Insumos, Funcionários).
+- **Rebanho:** abas Animais/Pastos com `TabelaScroll`; pasto com ícone `Fence`; restauração por item.
+- **Insumos e Funcionários:** lista genérica (`ListaLixeira`) com `TabelaScroll` e busca.
+- **Correções:** tratamento de `deletadoEm` nulo (mostra `-`); uso de `pedir()` nas rotas de restauração.
+
+## Complemento — Banco e seed
+
+- **Modelos novos/ajustados:** `SanidadeAplicacao`; `MovimentacaoLote`; `Lote.cicloId`; relação `Ciclo.lotes`.
+- **Migrations:** atenção ao histórico — quando uma migration for aplicada dentro de container `--rm`, o arquivo precisa existir em `apps/api/prisma/migrations/` no host para o Prisma reconhecer. Para bancos de desenvolvimento, `prisma db push` sincroniza o schema sem depender do histórico.
+- **Seed:** mantém a fazenda multicultura de médio porte; o animal 0717 (LULU) é fixo para testes e a categoria `BRU` é exclusiva dele (sem separar macho/fêmea nas categorias).
+- **Sessão/permissões:** inalteradas (ADMIN/GERENTE/OPERADOR; funcionários e pagamentos restritos).
+
+## Complemento — Regras de desenvolvimento (reafirmadas)
+
+- 1 passo por vez; arquivo completo (não trechos); comentários em blocos e do visual (o que cada classe Tailwind altera); comunicação em português.
+- Economia de contexto: pedir um arquivo e aguardar o envio antes de continuar.
+- Não alterar rotas/nomes sem pedido; subdividir arquivos grandes por responsabilidade única.
+- **Regra do retrabalho:** ao editar um arquivo que já tem modificações discutidas e aprovadas, aplicá-las junto (não deixar para depois).
+- Padrão de tabela do projeto (colunas reordenáveis, ordenação em 3 cliques, localStorage, seleção em massa, busca, duplo clique para detalhes, sem GripVertical, visão em Cards quando fizer sentido) + `TabelaScroll`.
+- Padrão visual moderno: cantos arredondados (`rounded-2xl` em cards/modais, `rounded-lg` em botões/campos), cinza médio nos rótulos (`text-gray-600`), faixas coloridas com topo arredondado.
+- **Build:** rodar apenas quando o conjunto de mudanças estiver fechado; builds de front são demorados no ambiente atual.
+
+## Complemento — Comandos úteis
+
+```bash
+# Aplicar schema direto no banco (sem depender do histórico de migrations)
+docker compose run --rm --user root api node_modules/.bin/prisma db push
+
+# Regerar o Client (quando o schema muda e o build da API não roda)
+docker compose run --rm --user root api node_modules/.bin/prisma generate
+
+# Rebuild só do backend / só do frontend
+docker compose up -d --build api
+docker compose up -d --build web
+
+# Rebuild de tudo
+docker compose up -d --build
+
+# Logs
+docker compose logs --tail=120 api
+docker compose logs --tail=120 web

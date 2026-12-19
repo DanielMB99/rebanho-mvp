@@ -3,8 +3,8 @@
 // ==========================================
 // IMPORTAÇÕES
 // ==========================================
-import { useState } from 'react';
-import { X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { X, Fence } from 'lucide-react';
 import AlternarVisao, { Visao } from '../../../../components/AlternarVisao';
 import FormularioCadastroPasto from './FormularioCadastroPasto';
 import TabelaPastos from './TabelaPastos';
@@ -13,9 +13,13 @@ import CardPastosAcoes from './CardPastosAcoes';
 import { pedir } from '@/utils/api';
 
 // ==========================================
-// COMPONENTE PRINCIPAL (CONTAINER)
+// COMPONENTE PRINCIPAL
 // ==========================================
-export default function ListaPastos({ pastosIniciais, especies, especieAtual }: {
+export default function ListaPastos({
+  pastosIniciais,
+  especies,
+  especieAtual,
+}: {
   pastosIniciais: any[];
   especies: any[];
   especieAtual: string;
@@ -26,6 +30,7 @@ export default function ListaPastos({ pastosIniciais, especies, especieAtual }: 
   const [pastoSelecionado, setPastoSelecionado] = useState<any | null>(null);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [mensagem, setMensagem] = useState({ texto: '', tipo: '' });
+  const [busca, setBusca] = useState('');
 
   const unidadeArea = especies.find((e) => e.id === especieAtual)?.unidadeArea ?? null;
 
@@ -36,9 +41,17 @@ export default function ListaPastos({ pastosIniciais, especies, especieAtual }: 
       atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]
     );
   const toggleTodos = () =>
-    setSelecionados(selecionados.length === pastos.length ? [] : pastos.map((p) => p.id));
+    setSelecionados(selecionados.length === pastosFiltrados.length ? [] : pastosFiltrados.map((p) => p.id));
 
-  // Executa, mostra o resultado e atualiza a lista
+  const pastosFiltrados = useMemo(() => {
+    const texto = busca.trim().toUpperCase();
+    if (!texto) return pastos;
+    return pastos.filter((p) =>
+      [p.nome, p.finalidade, p.situacao, p.status, p.tipo]
+        .some((v) => String(v || '').toUpperCase().includes(texto))
+    );
+  }, [pastos, busca]);
+
   const executar = async (acao: () => Promise<any>, sucesso: string) => {
     try {
       const resposta = await acao();
@@ -79,14 +92,29 @@ export default function ListaPastos({ pastosIniciais, especies, especieAtual }: 
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="p-4 border-b border-gray-200 bg-gray-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <h2 className="text-lg font-bold text-gray-800">Gestão de Pastos</h2>
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
+        {/* CABEÇALHO PADRÃO */}
+        <div className="p-4 border-b border-gray-200 bg-gray-50 flex flex-col md:flex-row justify-between items-start md:items-start gap-4">
+          {/* Esquerda: título + busca */}
+          <div className="flex flex-col gap-2 w-full md:w-auto">
+            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <Fence size={20} /> Gestão de Pastos
+            </h2>
+            <input
+              type="text"
+              placeholder="Buscar pasto..."
+              className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white w-full md:w-72"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </div>
+
+          {/* Direita: pílula acima do botão novo */}
+          <div className="flex flex-col items-end gap-2 w-full md:w-auto">
             <AlternarVisao visao={visao} onMudar={setVisao} />
             <button
               onClick={() => setFormulario({ pasto: null })}
-              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm transition-colors font-medium"
+              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm transition-colors font-medium"
             >
               + Novo Pasto
             </button>
@@ -110,31 +138,34 @@ export default function ListaPastos({ pastosIniciais, especies, especieAtual }: 
         )}
 
         {visao === 'tabela' ? (
-          <TabelaPastos
-            pastos={pastos}
-            selecionados={selecionados}
-            onToggleSelecao={toggleSelecao}
-            onToggleTodos={toggleTodos}
-            onCliqueDuplo={setPastoSelecionado}
-            unidadeAreaEspecie={unidadeArea}
-          />
+          <div className="p-4">
+            <TabelaPastos
+              pastos={pastosFiltrados}
+              selecionados={selecionados}
+              onToggleSelecao={toggleSelecao}
+              onToggleTodos={toggleTodos}
+              onCliqueDuplo={setPastoSelecionado}
+              unidadeAreaEspecie={unidadeArea}
+              rodape={
+                selecionados.length > 0 ? (
+                  <div className="p-3 bg-red-50 flex justify-between items-center">
+                    <span className="text-sm font-medium text-red-800">
+                      {selecionados.length} pasto(s) na seleção
+                    </span>
+                    <button
+                      onClick={excluirSelecionados}
+                      className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors"
+                    >
+                      Excluir Selecionados
+                    </button>
+                  </div>
+                ) : null
+              }
+            />
+          </div>
         ) : (
           <div className="p-4">
-            <CardPastos pastos={pastos} onCliqueDuplo={setPastoSelecionado} unidadeAreaEspecie={unidadeArea} />
-          </div>
-        )}
-
-        {selecionados.length > 0 && visao === 'tabela' && (
-          <div className="p-4 bg-red-50 border-t border-red-200 flex justify-between items-center">
-            <span className="text-sm font-medium text-red-800">
-              {selecionados.length} pasto(s) na seleção
-            </span>
-            <button
-              onClick={excluirSelecionados}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-bold transition-colors"
-            >
-              Excluir Selecionados
-            </button>
+            <CardPastos pastos={pastosFiltrados} onCliqueDuplo={setPastoSelecionado} unidadeAreaEspecie={unidadeArea} />
           </div>
         )}
       </div>
@@ -149,6 +180,7 @@ export default function ListaPastos({ pastosIniciais, especies, especieAtual }: 
             setFormulario({ pasto });
           }}
           onExcluir={excluir}
+          onAtualizar={recarregar}
         />
       )}
     </div>

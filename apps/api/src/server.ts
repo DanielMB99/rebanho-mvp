@@ -14,8 +14,8 @@ import racasRoutes from './routes/racas';
 import pastosRoutes from './routes/pastos';
 import animaisRoutes from './routes/animais';
 import dashboardRoutes from './routes/dashboard';
-import fazendaRoutes from './routes/fazenda';    // <-- NOVO
-import usuariosRoutes from './routes/usuarios';  // <-- NOVO
+import fazendaRoutes from './routes/fazenda';
+import usuariosRoutes from './routes/usuarios';
 import lixeiraRoutes from './routes/lixeira';
 import agrupamentosRoutes from './routes/agrupamentos';
 import cadeiasRoutes from './routes/cadeias';
@@ -23,6 +23,8 @@ import despesasRoutes from './routes/despesas';
 import colmeiasRoutes from './routes/colmeias';
 import insumosRoutes from './routes/insumos';
 import funcionariosRoutes from './routes/funcionarios';
+import sanidadeRoutes from './routes/sanidade';
+import lotesMovimentacaoRoutes from './routes/lotesMovimentacao';
 
 dotenv.config();
 
@@ -55,16 +57,24 @@ app.use('/api', racasRoutes(prisma)); // Raças e Categorias compartilham o mesm
 app.use('/api/pastos', pastosRoutes(prisma));
 app.use('/api/animais', animaisRoutes(prisma));
 app.use('/api/dashboard', dashboardRoutes(prisma));
-app.use('/api/fazenda', fazendaRoutes(prisma));    // <-- NOVO
-app.use('/api/usuarios', exigirAdmin, usuariosRoutes(prisma));  // <-- NOVO
+app.use('/api/fazenda', fazendaRoutes(prisma));
+app.use('/api/usuarios', exigirAdmin, usuariosRoutes(prisma));
 app.use('/api/lixeira', lixeiraRoutes(prisma));
+
+// LOTES: CRUD e animais pelo agrupamentosRoutes
 app.use('/api/lotes', agrupamentosRoutes(prisma, 'lote'));
+// LOTES: rotas extras de movimentação entre pastos e histórico
+app.use('/api/lotes', lotesMovimentacaoRoutes(prisma));
+
+// CICLOS: mesmo agrupamento genérico
 app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
+
 app.use('/api/cadeias', cadeiasRoutes(prisma));
 app.use('/api/despesas', despesasRoutes(prisma));
 app.use('/api/colmeias', colmeiasRoutes(prisma));
 app.use('/api/insumos', insumosRoutes(prisma));
 app.use('/api/funcionarios', exigirGestor, funcionariosRoutes(prisma));
+app.use('/api/sanidade', sanidadeRoutes(prisma));
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR

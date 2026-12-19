@@ -10,22 +10,20 @@ import AlternarVisao, { Visao } from '../../../../components/AlternarVisao';
 import TabelaAnimais from './TabelaAnimais';
 import CardAnimais from './CardAnimais';
 import ModalDetalhesAnimal from './ModalDetalhesAnimal';
+import AcoesEmMassa from '@/components/rebanho/AcoesEmMassa';
+import ModalSelecaoDestino, { OpcaoDestino } from '@/components/rebanho/ModalSelecaoDestino';
 import { ROTULOS_SEM_PASTO_PADRAO } from './helpers';
 import { API_URL } from '@/utils/api';
 import { nomeNoPlural } from '@/utils/especies';
 
 // ==========================================
-// COMPONENTE PRINCIPAL (CONTAINER)
+// COMPONENTE PRINCIPAL
 // ==========================================
 export default function ListaAnimais() {
   const params = useParams();
   const especie = (params.especie as string).toUpperCase();
-
   const { formatarPesoEspecie } = useUnidades();
 
-  // ==========================================
-  // ESTADOS
-  // ==========================================
   const [animais, setAnimais] = useState<any[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('');
   const [busca, setBusca] = useState('');
@@ -39,23 +37,18 @@ export default function ListaAnimais() {
     ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO'
   );
 
-  // ==========================================
-  // BUSCA DE DADOS (animais)
-  // ==========================================
+  const [pastos, setPastos] = useState<any[]>([]);
+  const [lotes, setLotes] = useState<any[]>([]);
+  const [modalLoteDe, setModalLoteDe] = useState<any | null>(null);
+  const [modalPastoDe, setModalPastoDe] = useState<any | null>(null);
+
   const carregarAnimais = async () => {
-    const res = await fetch(`${API_URL}/api/animais?especie=${especie}`, {
-      cache: 'no-store',
-    });
+    const res = await fetch(`${API_URL}/api/animais?especie=${especie}`, { cache: 'no-store' });
     if (res.ok) setAnimais(await res.json());
   };
 
-  useEffect(() => {
-    carregarAnimais();
-  }, [especie]);
+  useEffect(() => { carregarAnimais(); }, [especie]);
 
-  // ==========================================
-  // BUSCA DO RÓTULO "SEM PASTO" (formularioConfig)
-  // ==========================================
   const carregarRotuloSemPasto = async () => {
     try {
       const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
@@ -64,50 +57,35 @@ export default function ListaAnimais() {
         const esp = lista.find((e: any) => e.id === especie);
         setEspecieDados(esp ?? null);
         const rotulo = esp?.formularioConfig?.rotuloSemPasto;
-        if (rotulo && String(rotulo).trim().length > 0) {
-          setRotuloSemPasto(String(rotulo));
-        } else {
-          setRotuloSemPasto(ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO');
-        }
+        if (rotulo && String(rotulo).trim().length > 0) setRotuloSemPasto(String(rotulo));
+        else setRotuloSemPasto(ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO');
       }
-    } catch {
-      // mantém o fallback
-    }
+    } catch {}
   };
 
+  useEffect(() => { carregarRotuloSemPasto(); }, [especie]);
+
   useEffect(() => {
-    carregarRotuloSemPasto();
+    fetch(`${API_URL}/api/pastos?especie=${especie}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setPastos)
+      .catch(() => {});
+    fetch(`${API_URL}/api/lotes?especie=${especie}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista: any[]) => setLotes(lista.filter((l) => !l.fim)))
+      .catch(() => {});
   }, [especie]);
 
-  // ==========================================
-  // SELEÇÃO EM MASSA
-  // ==========================================
   const toggleSelecao = (id: string) => {
-    if (selecionados.includes(id)) {
-      setSelecionados(selecionados.filter((item) => item !== id));
-    } else {
-      setSelecionados([...selecionados, id]);
-    }
+    if (selecionados.includes(id)) setSelecionados(selecionados.filter((i) => i !== id));
+    else setSelecionados([...selecionados, id]);
   };
 
   const toggleTodos = () => {
-    if (selecionados.length === animaisFiltrados.length) {
-      setSelecionados([]);
-    } else {
-      setSelecionados(animaisFiltrados.map((a) => a.id));
-    }
+    if (selecionados.length === animaisFiltrados.length) setSelecionados([]);
+    else setSelecionados(animaisFiltrados.map((a) => a.id));
   };
 
-  const excluirSelecionados = async () => {
-    if (!confirm(`Tem certeza que deseja excluir ${selecionados.length} ${textos.itens}?`)) return;
-    for (const id of selecionados) {
-      await fetch(`${API_URL}/api/animais/${id}`, { method: 'DELETE' });
-    }
-    setSelecionados([]);
-    carregarAnimais();
-  };
-
-  // Espécie criada em grupo pode ter animais identificados: aí valem as colunas de animal
   const padrao = especieDados?.registroPadrao || 'INDIVIDUAL';
   const registro =
     padrao === 'GRUPO' && animais.some((a) => a.registro === 'INDIVIDUAL') ? 'INDIVIDUAL' : padrao;
@@ -122,9 +100,6 @@ export default function ListaAnimais() {
             itens: 'animal(is)',
           };
 
-  // ==========================================
-  // FILTRO E BUSCA
-  // ==========================================
   const animaisFiltrados = useMemo(() => {
     return animais.filter((animal) => {
       const bateStatus = filtroStatus ? animal.status === filtroStatus : true;
@@ -136,44 +111,135 @@ export default function ListaAnimais() {
     });
   }, [animais, filtroStatus, busca, registro]);
 
-  // ==========================================
-  // RENDERIZAÇÃO
-  // ==========================================
+  // Ações do card
+  const abrirModalLote = (animal: any) => setModalLoteDe(animal);
+  const confirmarLote = async (loteId: string | null) => {
+    if (!loteId || !modalLoteDe) return;
+    const res = await fetch(`${API_URL}/api/lotes/${loteId}/animais`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ animaisIds: [modalLoteDe.id] }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || 'Erro ao adicionar ao lote.');
+    }
+    setModalLoteDe(null);
+    carregarAnimais();
+  };
+
+  const abrirModalPasto = (animal: any) => setModalPastoDe(animal);
+  const confirmarPasto = async (pastoId: string | null) => {
+    if (!modalPastoDe) return;
+    const res = await fetch(`${API_URL}/api/animais/${modalPastoDe.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pastoId }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || 'Erro ao mover para pasto.');
+    }
+    setModalPastoDe(null);
+    carregarAnimais();
+  };
+
+  const removerDoLote = async (animal: any) => {
+    if (!animal.loteId) return;
+    if (!confirm(`Remover ${animal.identificacao} do lote ${animal.lote?.nome || ''}?`)) return;
+    const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loteId: null }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      alert(d.error || 'Erro ao remover do lote.');
+      return;
+    }
+    carregarAnimais();
+  };
+
+  const removerDoPasto = async (animal: any) => {
+    if (!animal.pastoId) return;
+    if (!confirm(`Retirar ${animal.identificacao} do pasto ${animal.pasto?.nome || ''}?`)) return;
+    const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pastoId: null }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      alert(d.error || 'Erro ao retirar do pasto.');
+      return;
+    }
+    carregarAnimais();
+  };
+
+  const abrirEdicao = (animal: any) => setAbertoId(animal.id);
+  const abrirSanidade = (animal: any) => setAbertoId(animal.id);
+
+  const opcoesLote: OpcaoDestino[] = useMemo(
+    () => lotes.map((l) => ({ id: l.id, nome: l.nome, detalhe: l.cabecas != null ? `${l.cabecas} cabeça(s)` : undefined })),
+    [lotes]
+  );
+
+  const opcoesPasto: OpcaoDestino[] = useMemo(
+    () =>
+      pastos.map((p) => ({
+        id: p.id,
+        nome: p.nome,
+        detalhe: p._count?.animais != null ? `${p._count.animais} animal(is)` : undefined,
+        desabilitado: String(p.status).toUpperCase() === 'BLOQUEADO',
+        motivo: String(p.status).toUpperCase() === 'BLOQUEADO' ? 'Pasto BLOQUEADO não recebe animais.' : undefined,
+      })),
+    [pastos]
+  );
+
   return (
     <div className="p-6">
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
 
-        {/* CABEÇALHO E FILTROS */}
-        <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-50">
-          <h2 className="text-lg font-bold text-gray-800">
-            {textos.titulo}
-          </h2>
+        {/* CABEÇALHO PADRÃO:
+            - Título à esquerda
+            - Busca ABAIXO do título; filtro de status AO LADO da busca (à direita)
+            - Pílula Tabela|Cards à direita acima do botão + Novo...
+        */}
+        <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-start gap-4 bg-gray-50">
 
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          {/* Esquerda: título + busca e status lado a lado */}
+          <div className="flex flex-col gap-2 w-full md:w-auto">
+            <h2 className="text-lg font-bold text-gray-800">{textos.titulo}</h2>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                placeholder={registro === 'COLMEIA' ? 'Buscar código/espécie...' : registro === 'GRUPO' ? 'Buscar código/linhagem...' : 'Buscar brinco/nome...'}
+                className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white w-full md:w-64"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+              <select
+                className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
+                value={filtroStatus}
+                onChange={(e) => setFiltroStatus(e.target.value)}
+                aria-label="Filtrar por status"
+              >
+                <option value="">Todos os Status</option>
+                <option value="ATIVO">ATIVO</option>
+                <option value="BLOQUEADO">BLOQUEADO</option>
+                <option value="INATIVO">INATIVO</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Direita: pílula acima do botão novo */}
+          <div className="flex flex-col items-end gap-2 w-full md:w-auto">
             <AlternarVisao visao={visao} onMudar={setVisao} />
-
-            <select
-              className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
-              value={filtroStatus}
-              onChange={(e) => setFiltroStatus(e.target.value)}
-            >
-              <option value="">Todos os Status</option>
-              <option value="ATIVO">ATIVO</option>
-              <option value="BLOQUEADO">BLOQUEADO</option>
-              <option value="INATIVO">INATIVO</option>
-            </select>
-
-            <input
-              type="text"
-              placeholder={registro === 'COLMEIA' ? 'Buscar código/espécie...' : registro === 'GRUPO' ? 'Buscar código/linhagem...' : 'Buscar brinco/nome...'}
-              className="border border-gray-300 rounded p-2 text-sm text-gray-700 bg-white"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
 
             <a
               href={`/rebanho/${params.especie}/novo`}
-              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded text-sm font-medium"
+              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium"
             >
               {textos.novo}
             </a>
@@ -187,33 +253,39 @@ export default function ListaAnimais() {
             formatarPeso={formatarPeso}
             rotuloSemPasto={rotuloSemPasto}
             formularioConfig={especieDados?.formularioConfig}
+            valorPorKg={especieDados?.valorPorKg}
+            onEditar={abrirEdicao}
+            onAdicionarALote={abrirModalLote}
+            onMoverPasto={abrirModalPasto}
+            onRemoverDoLote={removerDoLote}
+            onRemoverDoPasto={removerDoPasto}
+            onAbrirSanidade={abrirSanidade}
           />
         ) : (
-        <TabelaAnimais
-          animais={animaisFiltrados}
-          selecionados={selecionados}
-          onToggleSelecao={toggleSelecao}
-          onToggleTodos={toggleTodos}
-          onCliqueDuplo={(animal) => setAbertoId(animal.id)}
-          formatarPeso={formatarPeso}
-          rotuloSemPasto={rotuloSemPasto}
-          registro={registro}
-          formularioConfig={especieDados?.formularioConfig}
-        />
-        )}
-
-        {/* RODAPÉ DE EXCLUSÃO EM MASSA */}
-        {selecionados.length > 0 && visao === 'tabela' && (
-          <div className="p-4 bg-red-50 border-t border-red-200 flex justify-between items-center animate-fade-in">
-            <span className="text-sm font-medium text-red-800">
-              {selecionados.length} {textos.itens} na seleção
-            </span>
-            <button
-              onClick={excluirSelecionados}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-sm font-bold transition-colors"
-            >
-              Excluir Selecionados
-            </button>
+          <div className="p-4">
+            <TabelaAnimais
+              animais={animaisFiltrados}
+              selecionados={selecionados}
+              onToggleSelecao={toggleSelecao}
+              onToggleTodos={toggleTodos}
+              onCliqueDuplo={(animal) => setAbertoId(animal.id)}
+              formatarPeso={formatarPeso}
+              rotuloSemPasto={rotuloSemPasto}
+              registro={registro}
+              formularioConfig={especieDados?.formularioConfig}
+              valorPorKg={especieDados?.valorPorKg}
+              rodape={
+                selecionados.length > 0 ? (
+                  <AcoesEmMassa
+                    especie={especie}
+                    selecionados={selecionados}
+                    itensLabel={textos.itens}
+                    onConcluir={carregarAnimais}
+                    onLimparSelecao={() => setSelecionados([])}
+                  />
+                ) : null
+              }
+            />
           </div>
         )}
       </div>
@@ -224,6 +296,28 @@ export default function ListaAnimais() {
           especie={especieDados}
           onFechar={() => setAbertoId(null)}
           onAtualizado={carregarAnimais}
+        />
+      )}
+
+      {modalLoteDe && (
+        <ModalSelecaoDestino
+          titulo={`Adicionar ${modalLoteDe.identificacao} a lote`}
+          placeholderBusca="Buscar lote..."
+          opcoes={opcoesLote}
+          onConfirmar={confirmarLote}
+          onFechar={() => setModalLoteDe(null)}
+        />
+      )}
+
+      {modalPastoDe && (
+        <ModalSelecaoDestino
+          titulo={`Mover ${modalPastoDe.identificacao} para pasto`}
+          placeholderBusca="Buscar pasto..."
+          opcoes={opcoesPasto}
+          permitirSemDestino
+          rotuloSemDestino="Sem pasto"
+          onConfirmar={confirmarPasto}
+          onFechar={() => setModalPastoDe(null)}
         />
       )}
     </div>
