@@ -12,7 +12,8 @@ import CardAnimais from './CardAnimais';
 import ModalDetalhesAnimal from './ModalDetalhesAnimal';
 import AcoesEmMassa from '@/components/rebanho/AcoesEmMassa';
 import ModalSelecaoDestino, { OpcaoDestino } from '@/components/rebanho/ModalSelecaoDestino';
-import { ROTULOS_SEM_PASTO_PADRAO } from './helpers';
+import ModalNovaAplicacao from '@/components/rebanho/sanidade/ModalNovaAplicacao';
+import { rotuloSemLocal, rotuloLocalDaEspecie } from '@/utils/local';
 import { API_URL } from '@/utils/api';
 import { nomeNoPlural } from '@/utils/especies';
 
@@ -33,14 +34,17 @@ export default function ListaAnimais() {
   const [abertoId, setAbertoId] = useState<string | null>(null);
   const formatarPeso = (kg: number | null | undefined) =>
     formatarPesoEspecie(kg, especieDados?.unidadePeso);
-  const [rotuloSemPasto, setRotuloSemPasto] = useState<string>(
-    ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO'
-  );
+  const [rotuloLocal, setRotuloLocal] = useState<string>('Pasto');
+  const [rotuloSemPasto, setRotuloSemPasto] = useState<string>('SEM PASTO');
 
   const [pastos, setPastos] = useState<any[]>([]);
   const [lotes, setLotes] = useState<any[]>([]);
   const [modalLoteDe, setModalLoteDe] = useState<any | null>(null);
   const [modalPastoDe, setModalPastoDe] = useState<any | null>(null);
+
+  // Sanidade
+  const [insumosSanidade, setInsumosSanidade] = useState<any[]>([]);
+  const [modalSanidade, setModalSanidade] = useState<{ animalIds?: string[]; destinoTipo?: string; destinoId?: string } | null>(null);
 
   const carregarAnimais = async () => {
     const res = await fetch(`${API_URL}/api/animais?especie=${especie}`, { cache: 'no-store' });
@@ -49,21 +53,20 @@ export default function ListaAnimais() {
 
   useEffect(() => { carregarAnimais(); }, [especie]);
 
-  const carregarRotuloSemPasto = async () => {
+  const carregarEspecie = async () => {
     try {
       const res = await fetch(`${API_URL}/api/especies`, { cache: 'no-store' });
       if (res.ok) {
         const lista = await res.json();
         const esp = lista.find((e: any) => e.id === especie);
         setEspecieDados(esp ?? null);
-        const rotulo = esp?.formularioConfig?.rotuloSemPasto;
-        if (rotulo && String(rotulo).trim().length > 0) setRotuloSemPasto(String(rotulo));
-        else setRotuloSemPasto(ROTULOS_SEM_PASTO_PADRAO[especie] || 'SEM PASTO');
+        setRotuloLocal(rotuloLocalDaEspecie(esp?.formularioConfig));
+        setRotuloSemPasto(rotuloSemLocal(esp?.formularioConfig));
       }
     } catch {}
   };
 
-  useEffect(() => { carregarRotuloSemPasto(); }, [especie]);
+  useEffect(() => { carregarEspecie(); }, [especie]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/pastos?especie=${especie}`, { cache: 'no-store' })
@@ -73,6 +76,14 @@ export default function ListaAnimais() {
     fetch(`${API_URL}/api/lotes?especie=${especie}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then((lista: any[]) => setLotes(lista.filter((l) => !l.fim)))
+      .catch(() => {});
+    fetch(`${API_URL}/api/insumos`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista: any[]) =>
+        setInsumosSanidade(
+          lista.filter((i) => ['VACINA', 'MEDICAMENTO', 'VERMÍFUGO'].includes(i.categoria))
+        )
+      )
       .catch(() => {});
   }, [especie]);
 
@@ -111,7 +122,7 @@ export default function ListaAnimais() {
     });
   }, [animais, filtroStatus, busca, registro]);
 
-  // Ações do card
+  // Ações
   const abrirModalLote = (animal: any) => setModalLoteDe(animal);
   const confirmarLote = async (loteId: string | null) => {
     if (!loteId || !modalLoteDe) return;
@@ -162,7 +173,7 @@ export default function ListaAnimais() {
 
   const removerDoPasto = async (animal: any) => {
     if (!animal.pastoId) return;
-    if (!confirm(`Retirar ${animal.identificacao} do pasto ${animal.pasto?.nome || ''}?`)) return;
+    if (!confirm(`Retirar ${animal.identificacao} do ${rotuloLocal.toLowerCase()} ${animal.pasto?.nome || ''}?`)) return;
     const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -177,7 +188,25 @@ export default function ListaAnimais() {
   };
 
   const abrirEdicao = (animal: any) => setAbertoId(animal.id);
-  const abrirSanidade = (animal: any) => setAbertoId(animal.id);
+  const abrirSanidadeIndividual = (animal: any) => setAbertoId(animal.id);
+  const abrirSanidadeEmMassa = (animalIds: string[]) => {
+    setModalSanidade({ animalIds, destinoTipo: 'ANIMAL' });
+  };
+
+  const salvarSanidade = async (dados: any) => {
+    await fetch(`${API_URL}/api/sanidade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dados),
+    }).then(async (res) => {
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Erro ao registrar sanidade.');
+      }
+    });
+    setModalSanidade(null);
+    carregarAnimais();
+  };
 
   const opcoesLote: OpcaoDestino[] = useMemo(
     () => lotes.map((l) => ({ id: l.id, nome: l.nome, detalhe: l.cabecas != null ? `${l.cabecas} cabeça(s)` : undefined })),
@@ -200,14 +229,8 @@ export default function ListaAnimais() {
     <div className="p-6">
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100">
 
-        {/* CABEÇALHO PADRÃO:
-            - Título à esquerda
-            - Busca ABAIXO do título; filtro de status AO LADO da busca (à direita)
-            - Pílula Tabela|Cards à direita acima do botão + Novo...
-        */}
+        {/* CABEÇALHO PADRÃO */}
         <div className="p-4 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-start gap-4 bg-gray-50">
-
-          {/* Esquerda: título + busca e status lado a lado */}
           <div className="flex flex-col gap-2 w-full md:w-auto">
             <h2 className="text-lg font-bold text-gray-800">{textos.titulo}</h2>
 
@@ -233,7 +256,6 @@ export default function ListaAnimais() {
             </div>
           </div>
 
-          {/* Direita: pílula acima do botão novo */}
           <div className="flex flex-col items-end gap-2 w-full md:w-auto">
             <AlternarVisao visao={visao} onMudar={setVisao} />
 
@@ -259,7 +281,7 @@ export default function ListaAnimais() {
             onMoverPasto={abrirModalPasto}
             onRemoverDoLote={removerDoLote}
             onRemoverDoPasto={removerDoPasto}
-            onAbrirSanidade={abrirSanidade}
+            onAbrirSanidade={abrirSanidadeIndividual}
           />
         ) : (
           <div className="p-4">
@@ -282,6 +304,7 @@ export default function ListaAnimais() {
                     itensLabel={textos.itens}
                     onConcluir={carregarAnimais}
                     onLimparSelecao={() => setSelecionados([])}
+                    onAplicarSanidade={abrirSanidadeEmMassa}
                   />
                 ) : null
               }
@@ -311,13 +334,23 @@ export default function ListaAnimais() {
 
       {modalPastoDe && (
         <ModalSelecaoDestino
-          titulo={`Mover ${modalPastoDe.identificacao} para pasto`}
-          placeholderBusca="Buscar pasto..."
+          titulo={`Mover ${modalPastoDe.identificacao} para ${rotuloLocal.toLowerCase()}`}
+          placeholderBusca={`Buscar ${rotuloLocal.toLowerCase()}...`}
           opcoes={opcoesPasto}
           permitirSemDestino
-          rotuloSemDestino="Sem pasto"
+          rotuloSemDestino={rotuloSemPasto}
           onConfirmar={confirmarPasto}
           onFechar={() => setModalPastoDe(null)}
+        />
+      )}
+
+      {modalSanidade && (
+        <ModalNovaAplicacao
+          especie={especie}
+          insumos={insumosSanidade}
+          animalIdsIniciais={modalSanidade.animalIds}
+          onFechar={() => setModalSanidade(null)}
+          onSalvar={salvarSanidade}
         />
       )}
     </div>

@@ -2,10 +2,12 @@
 // LOTES E CICLOS
 // - Lote: membros são animais; aceita cicloId.
 // - Ciclo: membros são lotes; a listagem traz lotes e cabeças.
+// Animais externos (externo = true) são ignorados em todas as contagens.
 // ==========================================
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { ErroValidacao, lerData } from './validacao';
+import { registrarMovimentacaoAnimal } from './movimentacoes';
 
 const TIPOS = {
   lote: { coluna: 'loteId', nome: 'Lote' },
@@ -71,7 +73,8 @@ export default function agrupamentosRoutes(prisma: PrismaClient, tipo: keyof typ
           where: whereBase,
           include: {
             ciclo: true,
-            animais: { where: { deletado: false }, select: { id: true, quantidade: true } },
+            // Ignora animais externos (usados só na genealogia)
+            animais: { where: { deletado: false, externo: false }, select: { id: true, quantidade: true } },
           },
           orderBy: [{ inicio: 'desc' }, { nome: 'asc' }],
         });
@@ -90,7 +93,11 @@ export default function agrupamentosRoutes(prisma: PrismaClient, tipo: keyof typ
         include: {
           lotes: {
             where: { deletado: false },
-            select: { id: true, nome: true, animais: { where: { deletado: false }, select: { quantidade: true } } },
+            select: {
+              id: true,
+              nome: true,
+              animais: { where: { deletado: false, externo: false }, select: { quantidade: true } },
+            },
           },
         },
         orderBy: [{ inicio: 'desc' }, { nome: 'asc' }],
@@ -169,23 +176,56 @@ export default function agrupamentosRoutes(prisma: PrismaClient, tipo: keyof typ
       if (!Array.isArray(animaisIds)) throw new ErroValidacao('Envie { animaisIds: [...] }.');
       const ids = [...new Set(animaisIds.map(String))];
 
+      // Só aceita animais reais (externos não entram em lote)
       const validos = await prisma.animal.count({
-        where: { id: { in: ids }, especieId: atual.especieId, deletado: false },
+        where: { id: { in: ids }, especieId: atual.especieId, deletado: false, externo: false },
       });
       if (validos !== ids.length) {
         throw new ErroValidacao('Há animais inexistentes ou de outra espécie na seleção.');
       }
 
+      // Antes: quem está no lote e o lote de cada selecionado (apenas animais reais)
+      const animaisAtuais = await prisma.animal.findMany({
+        where: { loteId: atual.id, deletado: false, externo: false },
+        select: { id: true },
+      });
+      const idsAtuais = animaisAtuais.map((a) => a.id);
+      const selecionadosAntes = await prisma.animal.findMany({
+        where: { id: { in: ids }, externo: false },
+        select: { id: true, loteId: true },
+      });
+
+      const entraram = ids.filter((id) => !idsAtuais.includes(id));
+      const sairam = idsAtuais.filter((id) => !ids.includes(id));
+
       await prisma.$transaction([
         prisma.animal.updateMany({
-          where: { loteId: atual.id, deletado: false, id: { notIn: ids } },
+          where: { loteId: atual.id, deletado: false, externo: false, id: { notIn: ids } },
           data: { loteId: null },
         }),
         prisma.animal.updateMany({
-          where: { id: { in: ids } },
+          where: { id: { in: ids }, externo: false },
           data: { loteId: atual.id },
         }),
       ]);
+
+      // Registra movimentação (LOTE)
+      for (const id of entraram) {
+        const antes = selecionadosAntes.find((a) => a.id === id)?.loteId ?? null;
+        await registrarMovimentacaoAnimal(prisma, {
+          animalId: id,
+          loteAntesId: antes,
+          loteDepoisId: atual.id,
+        });
+      }
+      for (const id of sairam) {
+        await registrarMovimentacaoAnimal(prisma, {
+          animalId: id,
+          loteAntesId: atual.id,
+          loteDepoisId: null,
+        });
+      }
+
       res.json({ message: `${rotulo} atualizado.` });
     } catch (error) {
       responderErro(res, error);
@@ -238,7 +278,10 @@ export default function agrupamentosRoutes(prisma: PrismaClient, tipo: keyof typ
       if (!atual) return res.status(404).json({ error: `${rotulo} não encontrado.` });
 
       if (tipo === 'lote') {
-        const animais = await prisma.animal.count({ where: { loteId: atual.id, deletado: false } });
+        // Só conta animais reais
+        const animais = await prisma.animal.count({
+          where: { loteId: atual.id, deletado: false, externo: false },
+        });
         if (animais > 0) {
           throw new ErroValidacao(`Retire os ${animais} animais antes de excluir, ou encerre.`);
         }

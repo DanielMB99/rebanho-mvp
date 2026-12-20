@@ -68,8 +68,12 @@ export default function EspecieLayout({
     el.scrollBy({ left: dir * 220, behavior: 'smooth' });
   };
 
-  // Considera ativa a aba cujo href é igual ao pathname ou prefixo (subrotas)
+  // Considera ativa:
+  // - a aba raiz (/rebanho/ESPECIE) só quando o pathname for exatamente ela
+  // - as demais quando o pathname é igual ou começa com href + '/'
   const ativa = (href: string) => {
+    const ehRaiz = href === `/rebanho/${especie}`;
+    if (ehRaiz) return pathname === href;
     if (pathname === href) return true;
     return pathname.startsWith(href + '/');
   };

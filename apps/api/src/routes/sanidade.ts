@@ -2,6 +2,7 @@
 // SANIDADE: aplicações (vacinas, vermífugos, medicamentos)
 // Reaproveita o estoque (AplicacaoInsumo) e a despesa (Despesa + ParcelaCusto),
 // então o custo entra no animal/cadeia sem duplicar.
+// Animais externos (externo = true) são ignorados: existem só para genealogia.
 // ==========================================
 import { Router } from 'express';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -82,14 +83,14 @@ export default function sanidadeRoutes(prisma: PrismaClient) {
 
     const rotulos: Record<string, string> = {};
 
-    // Animais e grupos (ambos ficam na tabela Animal)
+    // Animais e grupos (ambos ficam na tabela Animal) — ignora externos
     const idsAnimal = [
       ...(idsPorTipo.ANIMAL ? Array.from(idsPorTipo.ANIMAL) : []),
       ...(idsPorTipo.GRUPO ? Array.from(idsPorTipo.GRUPO) : []),
     ];
     if (idsAnimal.length > 0) {
       const animais = await prisma.animal.findMany({
-        where: { id: { in: idsAnimal } },
+        where: { id: { in: idsAnimal }, externo: false },
         select: { id: true, identificacao: true, nome: true, quantidade: true, registro: true },
       });
       for (const a of animais) {
@@ -166,7 +167,7 @@ export default function sanidadeRoutes(prisma: PrismaClient) {
         orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
       });
 
-      // Filtro opcional por espécie do destino
+      // Filtro opcional por espécie do destino — ignora animais externos
       let resultado = lista;
       if (especie) {
         const esp = String(especie).toUpperCase();
@@ -178,7 +179,10 @@ export default function sanidadeRoutes(prisma: PrismaClient) {
           PASTO: new Set(),
         };
         const [animais, lotes, ciclos, pastos] = await Promise.all([
-          prisma.animal.findMany({ where: { especieId: esp, deletado: false }, select: { id: true, registro: true } }),
+          prisma.animal.findMany({
+            where: { especieId: esp, deletado: false, externo: false },
+            select: { id: true, registro: true },
+          }),
           prisma.lote.findMany({ where: { especieId: esp, deletado: false }, select: { id: true } }),
           prisma.ciclo.findMany({ where: { especieId: esp, deletado: false }, select: { id: true } }),
           prisma.pasto.findMany({ where: { especies: { some: { id: esp } }, deletado: false }, select: { id: true } }),

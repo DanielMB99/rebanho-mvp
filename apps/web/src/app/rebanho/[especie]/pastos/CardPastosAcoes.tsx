@@ -3,17 +3,20 @@
 // ==========================================
 // JANELA DE AÇÕES DO PASTO
 // - Animais do pasto, cabeças, peso, taxa de lotação
-// - Adicionar animais (modal com validação sanitária no backend)
-// - Retirar animal individual
+// - Adicionar animais / retirar animal
 // - Mover lote inteiro para outro pasto
+// - Histórico de movimentações do pasto (entrou/saiu)
+// - Aplicar sanidade nos animais do pasto (modal já com destinoInicial = PASTO)
 // ==========================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { X, Pencil, Trash2, Fence, Lock, AlertTriangle, PauseCircle, Ruler, PawPrint, ArrowRightLeft, Plus } from 'lucide-react';
+import { X, Pencil, Trash2, Fence, Lock, AlertTriangle, PauseCircle, Ruler, PawPrint, ArrowRightLeft, Plus, History, Syringe, ArrowRight } from 'lucide-react';
 import { useUnidades } from '../../../../contexts/UnidadesContext';
 import { temaCardPasto } from './helpersPastos';
 import { pedir } from '@/utils/api';
+import { formatarData } from '@/utils/datas';
 import ModalSelecaoAnimais, { ItemSelecao } from '@/components/rebanho/ModalSelecaoAnimais';
 import ModalSelecaoDestino, { OpcaoDestino } from '@/components/rebanho/ModalSelecaoDestino';
+import ModalNovaAplicacao from '@/components/rebanho/sanidade/ModalNovaAplicacao';
 
 export default function CardPastosAcoes({
   pasto,
@@ -40,13 +43,15 @@ export default function CardPastosAcoes({
   const [animaisTodos, setAnimaisTodos] = useState<any[]>([]);
   const [lotes, setLotes] = useState<any[]>([]);
   const [pastosDestino, setPastosDestino] = useState<any[]>([]);
+  const [movs, setMovs] = useState<any[]>([]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
-  // Modais
   const [modalAddAnimais, setModalAddAnimais] = useState(false);
   const [modalMoverLote, setModalMoverLote] = useState(false);
   const [loteParaMover, setLoteParaMover] = useState<any | null>(null);
+  const [modalSanidade, setModalSanidade] = useState(false);
+  const [insumosSanidade, setInsumosSanidade] = useState<any[]>([]);
 
   const carregar = useCallback(async () => {
     try {
@@ -58,12 +63,21 @@ export default function CardPastosAcoes({
       setLotes(ls);
       const ps = await pedir('pastos');
       setPastosDestino(ps);
+      const m = await pedir(`pastos/${pasto.id}/movimentacoes`);
+      setMovs(m.movimentacoes || []);
     } catch {}
   }, [pasto.id]);
 
+  useEffect(() => { carregar(); }, [carregar]);
+
+  // Insumos de sanidade (vacina, medicamento, vermífugo)
   useEffect(() => {
-    carregar();
-  }, [carregar]);
+    pedir('insumos')
+      .then((lista: any[]) =>
+        setInsumosSanidade(lista.filter((i) => ['VACINA', 'MEDICAMENTO', 'VERMÍFUGO'].includes(i.categoria)))
+      )
+      .catch(() => {});
+  }, []);
 
   const totalCabecas = animais.reduce((acc, a) => acc + (a.quantidade || 1), 0);
   const pesoTotal = animais.reduce((acc, a) => acc + (a.peso || 0) * (a.quantidade || 1), 0);
@@ -72,7 +86,6 @@ export default function CardPastosAcoes({
 
   const lotesNoPasto = lotes.filter((l) => animais.some((a) => a.loteId === l.id));
 
-  // Retira um animal do pasto
   const retirarAnimal = async (animalId: string) => {
     setErro('');
     setOcupado(true);
@@ -95,7 +108,6 @@ export default function CardPastosAcoes({
     }
   };
 
-  // Itens disponíveis para adicionar ao pasto
   const itensAdd: ItemSelecao[] = useMemo(() => {
     return animaisTodos
       .filter((a) => a.pastoId !== pasto.id)
@@ -115,7 +127,6 @@ export default function CardPastosAcoes({
     onAtualizar?.();
   };
 
-  // Mover lote inteiro para outro pasto
   const opcoesPastoDestino: OpcaoDestino[] = useMemo(
     () =>
       pastosDestino
@@ -139,10 +150,19 @@ export default function CardPastosAcoes({
     onAtualizar?.();
   };
 
+  const salvarSanidadePasto = async (dados: any) => {
+    await pedir('sanidade', 'POST', dados);
+    setModalSanidade(false);
+    await carregar();
+    onAtualizar?.();
+  };
+
   return (
+    // Fundo escuro translúcido com blur; centraliza o modal; z-50 acima do restante
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      {/* Card do modal: branco, rounded-2xl, sombra forte, largura máxima, scroll interno */}
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-gray-100 relative">
-        {/* CABEÇALHO */}
+        {/* CABEÇALHO — faixa colorida conforme o tema do pasto (rounded-t-2xl no topo) */}
         <div className={`p-6 text-white relative ${tema.header}`}>
           <button
             onClick={onFechar}
@@ -163,12 +183,13 @@ export default function CardPastosAcoes({
           </div>
         </div>
 
-        {/* CORPO */}
+        {/* CORPO — fundo do tema (body) e espaçamento vertical */}
         <div className={`p-6 space-y-4 ${tema.body}`}>
           {erro && (
             <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{erro}</p>
           )}
 
+          {/* 4 cards de resumo: área, cabeças, peso total, taxa de lotação */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
               <p className="text-[10px] text-gray-600 font-bold uppercase mb-1 flex items-center gap-1">
@@ -194,6 +215,7 @@ export default function CardPastosAcoes({
             </div>
           </div>
 
+          {/* Espécies do pasto */}
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
             <p className="text-[10px] text-gray-600 font-bold uppercase mb-1">Espécies</p>
             <p className="text-sm font-bold text-gray-900">
@@ -201,46 +223,58 @@ export default function CardPastosAcoes({
             </p>
           </div>
 
+          {/* Aviso de pasto BLOQUEADO */}
           {bloqueado && (
             <div className="flex items-start gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
               <Lock size={14} className="mt-0.5 shrink-0" />
               <span>Pasto BLOQUEADO: não pode receber animais.</span>
             </div>
           )}
-
+          {/* Aviso de pasto em DESCANSO */}
           {descanso && !bloqueado && (
             <div className="flex items-start gap-2 text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-lg p-3">
               <PauseCircle size={14} className="mt-0.5 shrink-0" />
               <span>Pasto em DESCANSO: não recebe animais no momento.</span>
             </div>
           )}
-
+          {/* Aviso de finalidade diferente de produção */}
           {finalidade !== 'EM PRODUCAO' && finalidade !== 'EM PRODUÇÃO' && !bloqueado && (
             <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50/70 border border-amber-200 rounded-lg p-3">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              <span>
-                Pasto de <strong>{finalidade}</strong>: só recebe animais na situação compatível.
-              </span>
+              <span>Pasto de <strong>{finalidade}</strong>: só recebe animais na situação compatível.</span>
             </div>
           )}
 
           {/* ANIMAIS DO PASTO */}
           <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h3 className="text-sm font-bold text-gray-800">
-                Animais neste pasto ({animais.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalAddAnimais(true)}
-                className="flex items-center gap-1 text-xs font-bold text-[#1b4332] hover:text-[#2d6a4f]"
-              >
-                <Plus size={14} /> Adicionar animais
-              </button>
+            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+              <h3 className="text-sm font-bold text-gray-800">Animais neste pasto ({animais.length})</h3>
+              <div className="flex items-center gap-3">
+                {/* Botão Adicionar animais (verde da marca) */}
+                <button
+                  type="button"
+                  onClick={() => setModalAddAnimais(true)}
+                  className="flex items-center gap-1 text-xs font-bold text-[#1b4332] hover:text-[#2d6a4f]"
+                >
+                  <Plus size={14} /> Adicionar animais
+                </button>
+                {/* Botão Aplicar sanidade (abre o modal já com destino PASTO) */}
+                {animais.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setModalSanidade(true)}
+                    className="flex items-center gap-1 text-xs font-bold text-[#1b4332] hover:text-[#2d6a4f]"
+                  >
+                    <Syringe size={14} /> Aplicar sanidade
+                  </button>
+                )}
+              </div>
             </div>
+
             {animais.length === 0 ? (
               <p className="text-xs text-gray-500 italic">Nenhum animal neste pasto.</p>
             ) : (
+              // Lista de animais com scroll interno (max-h-48) e divisórias cinza claras
               <ul className="divide-y divide-gray-100 text-sm max-h-48 overflow-y-auto">
                 {animais.map((a) => (
                   <li key={a.id} className="py-2 flex items-center justify-between gap-2">
@@ -282,9 +316,36 @@ export default function CardPastosAcoes({
               </div>
             </div>
           )}
+
+          {/* HISTÓRICO DE MOVIMENTAÇÕES DO PASTO */}
+          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2 mb-2">
+              <History size={14} /> Histórico de movimentações ({movs.length})
+            </h3>
+            {movs.length === 0 ? (
+              <p className="text-xs text-gray-500 italic">Nenhuma movimentação registrada para este pasto.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100 text-sm max-h-48 overflow-y-auto">
+                {movs.map((m) => (
+                  <li key={m.id} className="py-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-gray-800">
+                      <span className="font-semibold">
+                        {m.animal?.identificacao || '-'}
+                        {m.animal?.nome ? ` — ${m.animal.nome}` : ''}
+                      </span>
+                      <span className="text-xs text-gray-500">{m.origemLabel || 'Sem'}</span>
+                      <ArrowRight size={12} className="text-gray-400" />
+                      <span className="text-xs text-gray-500">{m.destinoLabel || 'Sem'}</span>
+                    </div>
+                    <span className="text-xs text-gray-500">{formatarData(m.data)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
-        {/* RODAPÉ */}
+        {/* RODAPÉ — botões Excluir (vermelho claro) e Editar (verde da marca) */}
         <div className="p-4 border-t border-gray-200 flex justify-end gap-3 bg-white">
           <button
             onClick={() => onExcluir(pasto)}
@@ -300,7 +361,7 @@ export default function CardPastosAcoes({
           </button>
         </div>
 
-        {/* MODAL ADICIONAR ANIMAIS */}
+        {/* MODAIS */}
         {modalAddAnimais && (
           <ModalSelecaoAnimais
             titulo={`Adicionar animais a ${pasto.nome}`}
@@ -312,7 +373,6 @@ export default function CardPastosAcoes({
           />
         )}
 
-        {/* MODAL MOVER LOTE */}
         {modalMoverLote && loteParaMover && (
           <ModalSelecaoDestino
             titulo={`Mover lote ${loteParaMover.nome} para pasto`}
@@ -323,6 +383,17 @@ export default function CardPastosAcoes({
             rotuloSemDestino="Sem pasto"
             onConfirmar={confirmarMoverLote}
             onFechar={() => { setModalMoverLote(false); setLoteParaMover(null); }}
+          />
+        )}
+
+        {/* Modal de sanidade: agora com destinoInicial apontando para este pasto */}
+        {modalSanidade && (
+          <ModalNovaAplicacao
+            especie={pasto.especies?.[0]?.id || ''}
+            insumos={insumosSanidade}
+            destinoInicial={{ tipo: 'PASTO', id: pasto.id }}
+            onFechar={() => setModalSanidade(false)}
+            onSalvar={salvarSanidadePasto}
           />
         )}
       </div>

@@ -1,6 +1,9 @@
 // ==========================================
 // CONFIGURAÇÕES DE FORMULÁRIO POR ESPÉCIE
 // Estrutura: { versao, rotuloSemPasto, secoes: [...] }
+// - BOVINO: formulário completo (identificação, características, peso/local, origem/genealogia)
+// - AVES / PEIXES / ABELHAS: formulários específicos com campos custom_*
+// - Genérico: usado por SUINO, CAPRINO, OVINO, EQUINO, BUBALINOS
 // ==========================================
 
 export const formularioBovino = {

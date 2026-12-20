@@ -3,50 +3,38 @@
 // ==========================================
 // TELA DE LOTES E DE CICLOS
 // - Lote: membros são animais; tem campo Ciclo (opcional).
-// - Ciclo: membros são LOTES; na tela, alterna a visão dos membros
-//   entre lotes -> pastos -> animais (clique para alternar).
-// - Cabeçalho padrão: título à esquerda, busca abaixo; pílula Tabela|Cards
-//   à direita acima do botão + Novo.
+// - Ciclo: membros são LOTES; alterna visão Lotes/Pastos/Animais.
+// - Histórico do lote: movimentações de animais + movimentações do lote.
+// - Aplicar sanidade no lote (modal já com destinoInicial = LOTE).
 // ==========================================
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, Pencil, Plus, Trash2, Users, LayoutGrid, List, Warehouse, History,
-  ArrowRightLeft, Repeat, MapPin,
+  ArrowRightLeft, Repeat, Syringe, ArrowRight,
 } from 'lucide-react';
 import { pedir } from '@/utils/api';
 import { formatarData, hojeLocal } from '@/utils/datas';
 import CardLotes from './CardLotes';
+import CardCiclos from './CardCiclos';
 import TabelaScroll from '@/components/TabelaScroll';
 import ModalSelecaoAnimais, { ItemSelecao } from './ModalSelecaoAnimais';
 import ModalSelecaoDestino, { OpcaoDestino } from './ModalSelecaoDestino';
+import ModalNovaAplicacao from '@/components/rebanho/sanidade/ModalNovaAplicacao';
 
 const TEXTOS = {
   lotes: {
-    titulo: 'Lotes',
-    singular: 'lote',
-    campo: 'loteId',
-    relacao: 'lote',
+    titulo: 'Lotes', singular: 'lote', campo: 'loteId', relacao: 'lote',
     ajuda: 'Agrupe animais manejados juntos. Cada animal fica em um lote por vez.',
     exemplo: 'EX: ENGORDA 01',
   },
   ciclos: {
-    titulo: 'Ciclos de produção',
-    singular: 'ciclo',
-    campo: 'cicloId',
-    relacao: 'ciclo',
+    titulo: 'Ciclos de produção', singular: 'ciclo', campo: 'cicloId', relacao: 'ciclo',
     ajuda: 'Acompanhe um período de produção (engorda, lactação, postura). Um ciclo agrupa lotes.',
     exemplo: 'EX: ENGORDA 2026/2027',
   },
 } as const;
 
-type Formulario = {
-  id: string | null;
-  nome: string;
-  descricao: string;
-  inicio: string;
-  fim: string;
-  cicloId: string;
-};
+type Formulario = { id: string | null; nome: string; descricao: string; inicio: string; fim: string; cicloId: string };
 
 export default function GerenciarAgrupamentos({
   tipo,
@@ -68,19 +56,18 @@ export default function GerenciarAgrupamentos({
   const [buscaLista, setBuscaLista] = useState('');
   const [visao, setVisao] = useState<'tabela' | 'cards'>('tabela');
 
-  // Modal de membros (animais do lote ou lotes do ciclo)
   const [membrosDe, setMembrosDe] = useState<any | null>(null);
-
-  // Modal de mover pasto (lote)
   const [moverPastoDe, setMoverPastoDe] = useState<any | null>(null);
 
-  // Histórico de movimentação (lote)
   const [historicoDe, setHistoricoDe] = useState<any | null>(null);
-  const [movimentacoes, setMovimentacoes] = useState<any[]>([]);
+  const [historicoAnimais, setHistoricoAnimais] = useState<any[]>([]);
+  const [historicoLote, setHistoricoLote] = useState<any[]>([]);
 
-  // Para ciclo: alternar visão de membros (lotes -> pastos -> animais)
   const [visaoMembrosCiclo, setVisaoMembrosCiclo] = useState<'lotes' | 'pastos' | 'animais'>('lotes');
-  const [membrosCicloExpandido, setMembrosCicloExpandido] = useState<any | null>(null);
+
+  // Sanidade
+  const [insumosSanidade, setInsumosSanidade] = useState<any[]>([]);
+  const [modalSanidade, setModalSanidade] = useState<any | null>(null);
 
   const carregar = useCallback(async () => {
     const filtro = `especie=${encodeURIComponent(especie)}`;
@@ -103,6 +90,15 @@ export default function GerenciarAgrupamentos({
       .catch((e) => setErro(e.message))
       .finally(() => setCarregando(false));
   }, [carregar]);
+
+  // Insumos de sanidade (vacina, medicamento, vermífugo)
+  useEffect(() => {
+    pedir('insumos')
+      .then((lista: any[]) =>
+        setInsumosSanidade(lista.filter((i) => ['VACINA', 'MEDICAMENTO', 'VERMÍFUGO'].includes(i.categoria)))
+      )
+      .catch(() => {});
+  }, []);
 
   const itensFiltrados = useMemo(() => {
     const texto = buscaLista.trim().toUpperCase();
@@ -153,14 +149,7 @@ export default function GerenciarAgrupamentos({
 
   const abrirNovo = () => {
     setMembrosDe(null);
-    setForm({
-      id: null,
-      nome: '',
-      descricao: '',
-      inicio: hojeLocal(),
-      fim: '',
-      cicloId: '',
-    });
+    setForm({ id: null, nome: '', descricao: '', inicio: hojeLocal(), fim: '', cicloId: '' });
   };
 
   const abrirEdicao = (item: any) => {
@@ -175,9 +164,6 @@ export default function GerenciarAgrupamentos({
     });
   };
 
-  // ==========================================
-  // MEMBROS: lote = animais; ciclo = lotes
-  // ==========================================
   const abrirMembros = (item: any) => {
     setForm(null);
     setMembrosDe(item);
@@ -185,7 +171,6 @@ export default function GerenciarAgrupamentos({
 
   const itensMembros: ItemSelecao[] = useMemo(() => {
     if (!membrosDe) return [];
-
     if (tipo === 'lotes') {
       return animais.map((a) => {
         const deOutroLote = a.loteId && a.loteId !== membrosDe.id;
@@ -199,8 +184,6 @@ export default function GerenciarAgrupamentos({
         };
       });
     }
-
-    // Ciclo: membros são lotes
     return lotes.map((l) => {
       const deOutroCiclo = l.cicloId && l.cicloId !== membrosDe.id;
       return {
@@ -229,9 +212,6 @@ export default function GerenciarAgrupamentos({
     return res;
   };
 
-  // ==========================================
-  // MOVER LOTE ENTRE PASTOS
-  // ==========================================
   const opcoesPasto: OpcaoDestino[] = useMemo(
     () =>
       pastos.map((p) => ({
@@ -253,18 +233,30 @@ export default function GerenciarAgrupamentos({
 
   const abrirHistorico = async (item: any) => {
     setHistoricoDe(item);
-    setMovimentacoes([]);
+    setHistoricoAnimais([]);
+    setHistoricoLote([]);
     try {
-      const lista = await pedir(`lotes/${item.id}/movimentacoes`);
-      setMovimentacoes(lista);
-    } catch {
-      setMovimentacoes([]);
-    }
+      const d = await pedir(`lotes/${item.id}/movimentacoes`);
+      if (Array.isArray(d)) {
+        // compatibilidade: se vier só o array antigo
+        setHistoricoLote(d);
+      } else {
+        setHistoricoAnimais(d.movimentacoesAnimais || []);
+        setHistoricoLote(d.movimentacoesLote || []);
+      }
+    } catch {}
   };
 
-  // ==========================================
-  // VISÃO DOS MEMBROS DO CICLO (lotes -> pastos -> animais)
-  // ==========================================
+  const abrirSanidadeLote = (item: any) => {
+    setModalSanidade(item);
+  };
+
+  const salvarSanidadeLote = async (dados: any) => {
+    await pedir('sanidade', 'POST', dados);
+    setModalSanidade(null);
+    await carregar();
+  };
+
   const ciclosComDetalhe = useMemo(() => {
     return itensFiltrados.map((item) => {
       if (tipo !== 'ciclos') return item;
@@ -276,18 +268,12 @@ export default function GerenciarAgrupamentos({
   }, [itensFiltrados, lotes, animais, pastos, tipo]);
 
   const renderMembrosCiclo = (item: any) => {
-    if (visaoMembrosCiclo === 'lotes') {
-      return (item._lotes || []).map((l: any) => l.nome).join(', ') || '-';
-    }
-    if (visaoMembrosCiclo === 'pastos') {
-      return (item._pastos || []).map((p: any) => p.nome).join(', ') || '-';
-    }
+    if (visaoMembrosCiclo === 'lotes') return (item._lotes || []).map((l: any) => l.nome).join(', ') || '-';
+    if (visaoMembrosCiclo === 'pastos') return (item._pastos || []).map((p: any) => p.nome).join(', ') || '-';
     return `${(item._animais || []).length} animal(is)`;
   };
 
-  // ==========================================
-  // CABEÇALHO DA TABELA (thead) — usado no TabelaScroll
-  // ==========================================
+  // Cabeçalho da tabela (para o TabelaScroll): linha cinza com th negrito
   const cabecalho = (
     <tr className="border-b border-gray-200">
       <th className="p-3 font-semibold">Nome</th>
@@ -297,15 +283,12 @@ export default function GerenciarAgrupamentos({
       {tipo === 'lotes' && <th className="p-3 font-semibold">Ciclo</th>}
       {tipo === 'ciclos' && (
         <th className="p-3 font-semibold">
+          {/* Botão que alterna Lotes -> Pastos -> Animais (ícone Repeat verde) */}
           <button
             type="button"
             onClick={() =>
               setVisaoMembrosCiclo(
-                visaoMembrosCiclo === 'lotes'
-                  ? 'pastos'
-                  : visaoMembrosCiclo === 'pastos'
-                    ? 'animais'
-                    : 'lotes'
+                visaoMembrosCiclo === 'lotes' ? 'pastos' : visaoMembrosCiclo === 'pastos' ? 'animais' : 'lotes'
               )
             }
             className="flex items-center gap-1 text-[#1b4332] font-bold"
@@ -322,10 +305,10 @@ export default function GerenciarAgrupamentos({
   );
 
   return (
+    // Container geral: padding, largura máxima, espaçamento vertical
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      {/* CABEÇALHO PADRÃO */}
+      {/* CABEÇALHO PADRÃO: título + busca à esquerda; pílula Tabela|Cards acima do botão Novo à direita */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-start gap-4">
-        {/* Esquerda: título + busca */}
         <div className="flex flex-col gap-2 w-full md:w-auto">
           <div>
             <h1 className="text-2xl font-bold text-[#1b4332] flex items-center gap-2">
@@ -343,30 +326,29 @@ export default function GerenciarAgrupamentos({
           />
         </div>
 
-        {/* Direita: pílula acima do botão novo */}
         <div className="flex flex-col items-end gap-2 w-full md:w-auto">
-          {tipo === 'lotes' && (
-            <div className="flex bg-[#1b4332] rounded-lg p-1">
-              <button
-                type="button"
-                onClick={() => setVisao('tabela')}
-                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
-                  visao === 'tabela' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
-                }`}
-              >
-                <List size={14} /> Tabela
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisao('cards')}
-                className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
-                  visao === 'cards' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
-                }`}
-              >
-                <LayoutGrid size={14} /> Cards
-              </button>
-            </div>
-          )}
+          {/* Pílula Tabela | Cards — fundo verde escuro; botão ativo branco */}
+          <div className="flex bg-[#1b4332] rounded-lg p-1">
+            <button
+              type="button"
+              onClick={() => setVisao('tabela')}
+              className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                visao === 'tabela' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
+              }`}
+            >
+              <List size={14} /> Tabela
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisao('cards')}
+              className={`px-3 py-1 rounded-md text-xs font-bold flex items-center gap-1 transition-all ${
+                visao === 'cards' ? 'bg-white text-[#1b4332] shadow-sm' : 'text-green-100 hover:text-white'
+              }`}
+            >
+              <LayoutGrid size={14} /> Cards
+            </button>
+          </div>
+          {/* Botão + Novo: verde escuro, texto branco, cantos arredondados */}
           <button
             type="button"
             className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2"
@@ -383,7 +365,7 @@ export default function GerenciarAgrupamentos({
         </div>
       )}
 
-      {/* FORMULÁRIO DE CRIAR/EDITAR */}
+      {/* FORMULÁRIO (novo/editar) — card branco arredondado */}
       {form && (
         <form onSubmit={salvar} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
           <div className={`grid grid-cols-1 gap-4 ${tipo === 'lotes' ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
@@ -443,11 +425,7 @@ export default function GerenciarAgrupamentos({
             )}
           </div>
           <div className="flex gap-3">
-            <button
-              type="submit"
-              disabled={ocupado}
-              className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-            >
+            <button type="submit" disabled={ocupado} className="bg-[#1b4332] hover:bg-[#2d6a4f] text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50">
               Salvar
             </button>
             <button type="button" onClick={() => setForm(null)} className="px-4 py-2 text-sm text-gray-700">
@@ -457,7 +435,7 @@ export default function GerenciarAgrupamentos({
         </form>
       )}
 
-      {/* VISUALIZAÇÃO: CARDS (só lotes) ou TABELA */}
+      {/* CONTEÚDO: Cards ou Tabela */}
       {tipo === 'lotes' && visao === 'cards' ? (
         <CardLotes
           itens={itensFiltrados}
@@ -468,11 +446,19 @@ export default function GerenciarAgrupamentos({
           onExcluir={excluir}
           onMoverPasto={(l) => setMoverPastoDe(l)}
         />
+      ) : tipo === 'ciclos' && visao === 'cards' ? (
+        <CardCiclos
+          itens={ciclosComDetalhe}
+          onEditar={abrirEdicao}
+          onExcluir={excluir}
+          onAbrirMembros={abrirMembros}
+        />
       ) : (
         <TabelaScroll cabecalho={cabecalho}>
           <tbody className="divide-y divide-gray-200 text-gray-800">
             {ciclosComDetalhe.length === 0 && (
               <tr>
+                {/* Sem dados: texto cinza itálico centralizado, ocupando todas as colunas */}
                 <td colSpan={8} className="p-8 text-center text-gray-500 italic">
                   {carregando ? 'Carregando...' : `Nenhum ${t.singular} cadastrado.`}
                 </td>
@@ -484,14 +470,8 @@ export default function GerenciarAgrupamentos({
                 <td className="p-3">{item.descricao || '-'}</td>
                 <td className="p-3">{formatarData(item.inicio)}</td>
                 <td className="p-3">{item.fim ? formatarData(item.fim) : 'Em aberto'}</td>
-                {tipo === 'lotes' && (
-                  <td className="p-3">
-                    {item.ciclo?.nome || '-'}
-                  </td>
-                )}
-                {tipo === 'ciclos' && (
-                  <td className="p-3">{renderMembrosCiclo(item)}</td>
-                )}
+                {tipo === 'lotes' && <td className="p-3">{item.ciclo?.nome || '-'}</td>}
+                {tipo === 'ciclos' && <td className="p-3">{renderMembrosCiclo(item)}</td>}
                 <td className="p-3">{item.cabecas ?? 0}</td>
                 <td className="p-3">
                   <div className="flex justify-end gap-3">
@@ -522,6 +502,15 @@ export default function GerenciarAgrupamentos({
                           className="text-gray-600 hover:text-gray-900"
                         >
                           <History size={16} />
+                        </button>
+                        {/* Botão Aplicar sanidade no lote (abre o modal já com destino LOTE) */}
+                        <button
+                          type="button"
+                          onClick={() => abrirSanidadeLote(item)}
+                          title="Aplicar sanidade no lote"
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          <Syringe size={16} />
                         </button>
                       </>
                     )}
@@ -567,7 +556,7 @@ export default function GerenciarAgrupamentos({
         />
       )}
 
-      {/* MODAL DE MOVER LOTE ENTRE PASTOS */}
+      {/* MODAL MOVER PASTO */}
       {moverPastoDe && (
         <ModalSelecaoDestino
           titulo={`Mover lote ${moverPastoDe.nome} para pasto`}
@@ -581,38 +570,75 @@ export default function GerenciarAgrupamentos({
         />
       )}
 
-      {/* MODAL DE HISTÓRICO */}
+      {/* MODAL HISTÓRICO */}
       {historicoDe && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-3">
-            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-              <History size={18} /> Histórico — {historicoDe.nome}
-            </h3>
-            {movimentacoes.length === 0 ? (
-              <p className="text-sm text-gray-500 italic">Nenhuma movimentação registrada.</p>
-            ) : (
-              <ul className="divide-y divide-gray-100 text-sm max-h-72 overflow-y-auto">
-                {movimentacoes.map((m) => (
-                  <li key={m.id} className="py-2">
-                    <span className="font-semibold">{formatarData(m.data)}</span>
-                    {' — '}
-                    {m.pastoOrigem?.nome || 'Sem pasto'} → {m.pastoDestino?.nome || 'Sem pasto'}
-                    {m.observacao ? ` · ${m.observacao}` : ''}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setHistoricoDe(null)}
-                className="px-4 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100"
-              >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                <History size={18} /> Histórico — {historicoDe.nome}
+              </h3>
+              <button type="button" onClick={() => setHistoricoDe(null)} className="text-sm text-gray-600">
                 Fechar
               </button>
             </div>
+
+            {/* Movimentações do lote (pasto) */}
+            <section>
+              <h4 className="text-sm font-bold text-gray-700 mb-2">Movimentações do lote (pasto)</h4>
+              {historicoLote.length === 0 ? (
+                <p className="text-sm text-gray-500 italic">Nenhuma movimentação do lote registrada.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 text-sm max-h-48 overflow-y-auto">
+                  {historicoLote.map((m) => (
+                    <li key={m.id} className="py-2">
+                      <span className="font-semibold">{formatarData(m.data)}</span>
+                      {' — '}
+                      {m.pastoOrigem?.nome || 'Sem pasto'} → {m.pastoDestino?.nome || 'Sem pasto'}
+                      {m.observacao ? ` · ${m.observacao}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Movimentações dos animais (entrou/saiu do lote) */}
+            <section>
+              <h4 className="text-sm font-bold text-gray-700 mb-2">Movimentações dos animais</h4>
+              {historicoAnimais.length === 0 ? (
+                <p className="text-sm text-gray-500 italic">Nenhuma movimentação de animal registrada.</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 text-sm max-h-48 overflow-y-auto">
+                  {historicoAnimais.map((m) => (
+                    <li key={m.id} className="py-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold">
+                          {m.animal?.identificacao || '-'}
+                          {m.animal?.nome ? ` — ${m.animal.nome}` : ''}
+                        </span>
+                        <span className="text-xs text-gray-500">{m.origemLabel || 'Sem'}</span>
+                        <ArrowRight size={12} className="text-gray-400" />
+                        <span className="text-xs text-gray-500">{m.destinoLabel || 'Sem'}</span>
+                      </div>
+                      <span className="text-xs text-gray-500">{formatarData(m.data)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         </div>
+      )}
+
+      {/* MODAL SANIDADE NO LOTE: agora com destinoInicial apontando para este lote */}
+      {modalSanidade && (
+        <ModalNovaAplicacao
+          especie={especie}
+          insumos={insumosSanidade}
+          destinoInicial={{ tipo: 'LOTE', id: modalSanidade.id }}
+          onFechar={() => setModalSanidade(null)}
+          onSalvar={salvarSanidadeLote}
+        />
       )}
     </div>
   );

@@ -14,6 +14,8 @@ import ModalEdicaoAnimal from './ModalEdicaoAnimal';
 import PainelPesagens from './PainelPesagens';
 import PainelColmeia from './PainelColmeia';
 import HistoricoSanidadeAnimal from '../../../../components/rebanho/sanidade/HistoricoSanidadeAnimal';
+import MovimentacoesAnimal from '@/components/rebanho/MovimentacoesAnimal';
+import GenealogiaResumo from '@/components/rebanho/GenealogiaResumo';
 import { API_URL } from '@/utils/api';
 
 // ==========================================
@@ -39,7 +41,6 @@ export default function DetalhesAnimal({
   formularioConfig?: any | null;
   unidadePeso?: string | null;
   unidadeArea?: string | null;
-  // Na janela da lista, quem abriu recarrega os dados e fecha
   onAtualizado?: () => void;
   onFechar?: () => void;
 }) {
@@ -57,11 +58,10 @@ export default function DetalhesAnimal({
   const unidade =
     animal.registro === 'COLMEIA' ? 'a colmeia' : animal.registro === 'GRUPO' ? 'o grupo' : 'o animal';
 
-  // URL da página completa do animal (usada no link do histórico no modal)
   const urlPagina = `/rebanho/${especieNome.toLowerCase()}/${animal.id}`;
 
   // ==========================================
-  // EXCLUIR (soft delete -> lixeira)
+  // EXCLUIR
   // ==========================================
   const handleExcluir = async () => {
     if (!confirm(`Deseja enviar ${unidade} ${animal.identificacao} para a lixeira?`)) return;
@@ -69,15 +69,11 @@ export default function DetalhesAnimal({
     setErro('');
     setExcluindo(true);
     try {
-      const res = await fetch(`${API_URL}/api/animais/${animal.id}`, {
-        method: 'DELETE',
-      });
-
+      const res = await fetch(`${API_URL}/api/animais/${animal.id}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Erro ao excluir animal.');
       }
-
       voltar();
       atualizar();
     } catch (error: any) {
@@ -91,14 +87,11 @@ export default function DetalhesAnimal({
   // RENDERIZAÇÃO
   // ==========================================
   return (
-    // VISUAL: container (espaçamento externo, largura máxima, centralizado, espaço entre blocos)
     <div className="p-6 max-w-5xl mx-auto space-y-6">
 
       <TituloAnimal animal={animal} especieNome={especieNome} onVoltar={voltar} />
 
-      {/* MENSAGEM DE ERRO */}
       {erro && (
-        // VISUAL: alerta de erro (fundo vermelho claro, texto vermelho escuro, borda vermelha, cantos arredondados)
         <div className="bg-red-50 text-red-700 p-3 rounded-lg text-sm font-medium border border-red-200 flex items-center gap-2">
           <AlertCircle size={18} /> {erro}
         </div>
@@ -107,12 +100,9 @@ export default function DetalhesAnimal({
       {animal.registro === 'COLMEIA' && <PainelColmeia colmeiaId={animal.id} />}
 
       {/* CARD DE DETALHES */}
-      {/* VISUAL: card branco (cantos arredondados, sombra suave, borda colorida pela situação) */}
       <div className={`bg-white rounded-2xl shadow-sm border overflow-hidden ${tema.border}`}>
-
         <DetalhesAnimalHeader animal={animal} especieNome={especieNome} />
 
-        {/* CORPO */}
         <DetalhesAnimalCampos
           animal={animal}
           unidadePeso={unidadePeso}
@@ -120,24 +110,34 @@ export default function DetalhesAnimal({
           formularioConfig={formularioConfig}
         />
 
-        {/* RODAPÉ */}
         <DetalhesAnimalAcoes
           excluindo={excluindo}
           onExcluir={handleExcluir}
           onEditar={() => setModalEdicaoAberta(true)}
         />
-
       </div>
 
       <PainelPesagens animal={animal} unidadePeso={unidadePeso} onAtualizado={atualizar} />
 
-      {/* HISTÓRICO SANITÁRIO:
-          - No modal (onFechar definido): resumo com até 5 aplicações + link para a página.
-          - Na página: histórico completo. */}
+      {/* HISTÓRICO SANITÁRIO */}
       <HistoricoSanidadeAnimal
         animalId={animal.id}
         limite={onFechar ? 5 : undefined}
         linkCompleto={onFechar ? urlPagina : undefined}
+      />
+
+      {/* HISTÓRICO DE MOVIMENTAÇÕES */}
+      <MovimentacoesAnimal
+        animalId={animal.id}
+        limite={onFechar ? 5 : undefined}
+      />
+
+      {/* RESUMO DE GENEALOGIA */}
+      <GenealogiaResumo
+        animalId={animal.id}
+        brinco={animal.identificacao}
+        especie={especieNome}
+        onFechar={onFechar}
       />
 
       {/* MODAL DE EDIÇÃO */}

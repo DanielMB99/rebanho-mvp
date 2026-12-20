@@ -25,6 +25,8 @@ import insumosRoutes from './routes/insumos';
 import funcionariosRoutes from './routes/funcionarios';
 import sanidadeRoutes from './routes/sanidade';
 import lotesMovimentacaoRoutes from './routes/lotesMovimentacao';
+import movimentacoesRoutes from './routes/movimentacoes';
+import genealogiaRoutes from './routes/genealogia';
 
 dotenv.config();
 
@@ -69,18 +71,21 @@ app.use('/api/lotes', lotesMovimentacaoRoutes(prisma));
 // CICLOS: mesmo agrupamento genérico
 app.use('/api/ciclos', agrupamentosRoutes(prisma, 'ciclo'));
 
+// MOVIMENTAÇÕES: histórico por animal, pasto, lote e geral
+app.use('/api', movimentacoesRoutes(prisma));
+
 app.use('/api/cadeias', cadeiasRoutes(prisma));
 app.use('/api/despesas', despesasRoutes(prisma));
 app.use('/api/colmeias', colmeiasRoutes(prisma));
 app.use('/api/insumos', insumosRoutes(prisma));
 app.use('/api/funcionarios', exigirGestor, funcionariosRoutes(prisma));
 app.use('/api/sanidade', sanidadeRoutes(prisma));
+app.use('/api/genealogia', genealogiaRoutes(prisma));
 
 // ==========================================
 // INICIALIZAÇÃO DO SERVIDOR
 // ==========================================
 app.listen(port, async () => {
-  // Cria a espécie BOVINO automaticamente se o banco estiver vazio ou se ela foi deletada
   const temBovino = await prisma.especie.findUnique({ where: { id: 'BOVINO' } });
   if (!temBovino || temBovino.deletado) {
     if (temBovino) {

@@ -6,6 +6,7 @@
 import {
   LayoutDashboard,
   PawPrint,
+  Fence,
   Sprout,
   Tractor,
   CircleDollarSign,
@@ -23,7 +24,7 @@ export type TituloRota = {
 };
 
 export const TITULOS_ROTA: TituloRota[] = [
-  { prefixo: '/rebanho', titulo: 'Animais e Rebanho', Icone: PawPrint },
+  { prefixo: '/rebanho', titulo: 'Animais e Rebanho', Icone: Fence },
   { prefixo: '/plantacao', titulo: 'Plantação & Safras', Icone: Sprout },
   { prefixo: '/maquinario', titulo: 'Maquinários', Icone: Tractor },
   { prefixo: '/financeiro', titulo: 'Financeiro', Icone: CircleDollarSign },

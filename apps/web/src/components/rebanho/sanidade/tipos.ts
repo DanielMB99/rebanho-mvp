@@ -27,4 +27,5 @@ export type Insumo = {
   nome: string;
   unidade: string;
   categoria: string;
+  dadosExtras?: any;
 };

@@ -1,6 +1,8 @@
 // ==========================================
 // HELPERS DO DASHBOARD
 // Funções auxiliares usadas pelas rotas do dashboard.
+// Todos os cálculos do rebanho ignoram animais externos (externo = true),
+// que existem apenas para compor a genealogia.
 // ==========================================
 import { PrismaClient } from '@prisma/client';
 
@@ -32,9 +34,10 @@ export function resumirPesos(animais: AnimalPeso[]) {
 }
 
 export async function calcularPesos(prisma: PrismaClient, filtroAnimal: any) {
+  // Garante externo: false mesmo quando o chamador não passa
   return resumirPesos(
     await prisma.animal.findMany({
-      where: filtroAnimal,
+      where: { externo: false, ...filtroAnimal },
       select: { peso: true, quantidade: true },
     })
   );
@@ -50,7 +53,11 @@ export async function calcularTaxaLotacao(
   hectares: number
 ): Promise<string | number> {
   if (hectares <= 0) return 0;
-  const { pesoTotal } = await calcularPesos(prisma, { ...filtroAnimal, status: { not: 'INATIVO' } });
+  const { pesoTotal } = await calcularPesos(prisma, {
+    ...filtroAnimal,
+    externo: false,
+    status: { not: 'INATIVO' },
+  });
   return (pesoTotal / KG_POR_UA / hectares).toFixed(2);
 }
 
@@ -58,7 +65,7 @@ export async function calcularTaxaLotacao(
 export async function cabecasPorPasto(prisma: PrismaClient) {
   const linhas = await prisma.animal.groupBy({
     by: ['pastoId'],
-    where: { deletado: false, pastoId: { not: null } },
+    where: { deletado: false, externo: false, pastoId: { not: null } },
     _sum: { quantidade: true },
   });
   return new Map(linhas.map((l) => [l.pastoId as string, l._sum.quantidade ?? 0]));
@@ -70,7 +77,7 @@ export async function cabecasPorPasto(prisma: PrismaClient) {
 export async function contarStatusESituacao(prisma: PrismaClient, filtroAnimal: any) {
   const linhas = await prisma.animal.groupBy({
     by: ['status', 'situacao'],
-    where: filtroAnimal,
+    where: { externo: false, ...filtroAnimal },
     _sum: { quantidade: true },
   });
   const somar = (filtro: (l: { status: string; situacao: string }) => boolean) =>
@@ -119,7 +126,7 @@ export async function calcularAreaPorEspecie(prisma: PrismaClient) {
 export async function calcularStatusSanitario(prisma: PrismaClient, filtroAnimal: any) {
   const linhas = await prisma.animal.groupBy({
     by: ['situacao'],
-    where: filtroAnimal,
+    where: { externo: false, ...filtroAnimal },
     _sum: { quantidade: true },
   });
   return linhas.map((l) => ({ status: l.situacao, quantidade: l._sum.quantidade ?? 0 }));
@@ -130,7 +137,7 @@ export async function calcularStatusSanitario(prisma: PrismaClient, filtroAnimal
 // ==========================================
 export async function calcularPesoMedioPorEspecie(prisma: PrismaClient, filtroAnimal: any = {}) {
   const animais = await prisma.animal.findMany({
-    where: { ...filtroAnimal, deletado: false, peso: { gt: 0 } },
+    where: { ...filtroAnimal, deletado: false, externo: false, peso: { gt: 0 } },
     select: { especieId: true, peso: true, quantidade: true },
   });
   const porEspecie = new Map<string, AnimalPeso[]>();
@@ -149,7 +156,8 @@ export async function calcularPesoMedioPorEspecie(prisma: PrismaClient, filtroAn
 // CATEGORIAS COM NOME, QUANTIDADE, PESO MÉDIO E TOTAL
 // ==========================================
 export async function calcularCategorias(prisma: PrismaClient, especie?: string) {
-  const where: any = { deletado: false };
+  // Sempre ignora externos
+  const where: any = { deletado: false, externo: false };
   if (especie) where.especieId = especie.toUpperCase();
 
   const animais = await prisma.animal.findMany({

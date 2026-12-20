@@ -149,6 +149,15 @@ model Animal {
   parcelasCusto     ParcelaCusto[]
   rainhas           Rainha[]
   revisoes          RevisaoColmeia[]
+
+  // historico de movimentação
+    movimentacoes     MovimentacaoAnimal[]
+
+  // Animal externo: usado apenas para genealogia (pai/mãe/avós de outro
+  // criatório). Não entra em listagem do rebanho, dashboards, custo, pasto,
+  // lote, movimentação, sanidade ou valor do rebanho.
+  externo          Boolean   @default(false)
+    
 }
 
 // ==========================================
@@ -271,6 +280,33 @@ model MovimentacaoLote {
 }
 
 // ==========================================
+// HISTÓRICO DE MOVIMENTAÇÃO DO ANIMAL
+// Registra toda mudança de pasto e de lote do animal.
+// tipo = PASTO | LOTE
+// ==========================================
+model MovimentacaoAnimal {
+  id            String    @id @default(cuid())
+  animalId      String
+  animal        Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
+
+  tipo          String    // PASTO ou LOTE
+  origemId      String?   // pasto/lote anterior (null = sem)
+  destinoId     String?   // pasto/lote novo (null = retirou)
+
+  // Rótulos congelados no momento (evita perder o nome se o pasto/lote for excluído)
+  origemLabel   String?
+  destinoLabel  String?
+
+  data          DateTime  @default(now())
+  observacao    String?
+  criadoPor     String?
+
+  @@index([animalId, data])
+  @@index([tipo])
+  @@index([data])
+}
+
+// ==========================================
 // CUSTOS: CADEIAS, DESPESAS E RATEIO
 // ==========================================
 model Cadeia {
@@ -356,6 +392,7 @@ model Insumo {
   estoqueMinimo   Decimal   @default(0) @db.Decimal(14, 3)
   quantidade      Decimal   @default(0) @db.Decimal(14, 3)
   valorEstoque    Decimal   @default(0) @db.Decimal(14, 2)
+  dadosExtras     Json?     // carência, periodicidade, dose, via (sanidade)
   createdAt       DateTime  @default(now())
 
   deletado        Boolean   @default(false)

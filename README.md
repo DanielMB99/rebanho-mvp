@@ -232,3 +232,100 @@ docker compose up -d --build
 # Logs
 docker compose logs --tail=120 api
 docker compose logs --tail=120 web
+
+
+
+//========================================================================
+//========================= DANIEL BARROS ================================
+//=========================== 20/12/2026 =================================
+
+## Complemento — Genealogia e animais externos
+
+- **Ligação por brinco:** o pai e a mãe são referenciados por `paiBrinco` / `maeBrinco` (strings), sem FK. A genealogia resolve a árvore subindo até 6 gerações via BFS.
+- **Animal externo (`externo = true`):** existe apenas para a árvore genealógica (pai/mãe/avós de outro criatório). Não entra em listagem do rebanho, dashboards, pastos, lotes, ciclos, movimentações, sanidade, custos ou valor do rebanho.
+- **Rotas:** `GET /api/genealogia/:brinco` (árvore + níveis), `GET /api/genealogia/busca`, `GET /api/genealogia/externos`, `POST /api/genealogia/externo`. As rotas `/busca`, `/externos` e `/externo` ficam **antes** de `/:brinco` no router.
+- **Tela (`GenealogiaTela`):** busca por brinco/nome; visão **Lista | Árvore** (pílula no cabeçalho); lista por geração (até 6) em `TabelaScroll`; árvore com cartões por geração; filhos; avisos de pai/mãe não encontrados; valor agregado. Aceita `?brinco=` na URL (Suspense + `useSearchParams`).
+- **Leitura defensiva:** a tela trata `avos`, `filhos` e `avisos` como opcionais (não quebra se o backend omitir).
+- **Cadastro de externo:** `ModalNovoAnimalExterno` usa `FormularioAnimal` com `externoFixo` (esconde pasto/lote/ciclo, mostra aviso âmbar, título "Cadastro de ancestral externo").
+- **Resumo no detalhe:** `GenealogiaResumo` mostra pai/mãe e o link "Ver árvore".
+- **Filtro no rebanho:** todas as consultas do rebanho (animais, pastos, lotes, ciclos, movimentações, sanidade, dashboards, custos) filtram `externo: false`.
+
+## Complemento — Sanidade: destino inicial e aplicação em massa
+
+- **`ModalNovaAplicacao`** aceita `destinoInicial?: { tipo: 'ANIMAL' | 'GRUPO' | 'LOTE' | 'CICLO' | 'PASTO' | 'TODOS'; id?: string }`. Quando vem, o modal abre já com o destino pré-selecionado.
+- **Chamadores:** `CardPastosAcoes` passa `destinoInicial={{ tipo: 'PASTO', id: pasto.id }}`; `GerenciarAgrupamentos` (lote) passa `destinoInicial={{ tipo: 'LOTE', id: lote.id }}`; `ControleSanitario` não passa (usuário escolhe).
+- **Aplicação em massa:** `animalIdsIniciais` dispara uma aplicação por animal selecionado.
+- **`dadosExtras` do insumo:** insumos de `VACINA`, `VERMÍFUGO` e `MEDICAMENTO` têm `dadosExtras` com `periodoDeCarenciaDias`, `periodicidadeDias`, `dosePadrao`, `viaPadrao` — o modal e o seed leem daí.
+
+## Complemento — Movimentação como histórico
+
+- **Tela de Movimentação:** virou apenas histórico (leitura), com busca, filtros (tipo, animal, pasto, lote, período) e visão Tabela | Cards. A movimentação em si é feita pela lista de animais, pelo pasto e pelo lote.
+- **Modelos:** `MovimentacaoAnimal` (`animalId`, `tipo` PASTO|LOTE, `origemId`, `destinoId`, `origemLabel`, `destinoLabel`, `data`, `observacao`, `criadoPor`) e `MovimentacaoLote` (`loteId`, `pastoOrigemId`, `pastoDestinoId`, `data`, `observacao`, `criadoPor`).
+- **Rótulos congelados:** `origemLabel`/`destinoLabel` guardam o nome do pasto/lote no momento, para sobreviver à exclusão.
+- **Helper:** `registrarMovimentacaoAnimal(db, {...})` é chamado quando `pastoId`/`loteId` mudam.
+- **Rotas de leitura:** `/api/animais/:id/movimentacoes`, `/api/pastos/:id/movimentacoes`, `/api/lotes/:id/movimentacoes`, `/api/movimentacoes` (geral, com filtros; ignora externos).
+
+## Complemento — Seed (reescrito)
+
+O seed foi reescrito para uma fazenda de porte médio/grande, **determinístico** (semente fixa `1234567` em `utils.ts`), sem usuários. Ordem de execução no `seed.ts`:
+
+1. Espécies (ícone, ordem, unidades, `valorPorKg`, `formularioConfig`)
+2. Raças e categorias (categorias com `valorPorKg`)
+3. Pastos (mono/multi, finalidades, situações)
+4. Animais individuais (BOVINO, SUINO, CAPRINO, OVINO, EQUINO, BUBALINOS)
+5. Grupos (AVES, PEIXES)
+6. Colmeias (ABELHAS) com rainhas e revisões
+7. Ancestrais externos (só genealogia)
+8. Ciclos e lotes
+9. Movimentações (animal e lote)
+10. Insumos com estoque inicial (via entrada)
+11. Sanidade (consome estoque, gera despesa + parcela)
+12. Cadeias de custo + itens
+13. Despesas avulsas + parcelas (rateio por cadeia/item/animal)
+14. Funcionários + pagamentos (gera despesa `origem='FOLHA'`)
+15. Plantação e maquinário
+16. Lixeira (registros deletados para testar restauração)
+
+- **Arquivos:** `apps/api/prisma/seedData/` — `utils.ts`, `especies.ts`, `formularios.ts`, `pastos.ts`, `animais.ts`, `grupos.ts`, `colmeias.ts`, `externos.ts`, `lotes.ts`, `movimentacoes.ts`, `insumos.ts`, `sanidade.ts`, `cadeias.ts`, `despesas.ts`, `funcionarios.ts`, `plantacao.ts`, `lixeira.ts`. A **Fazenda** é cadastrada manualmente (não há `fazenda.ts` no seed).
+- **Volumes:** BOVINO ~120, SUINO ~80, CAPRINO ~60, OVINO ~60, EQUINO ~25, BUBALINOS ~30; AVES 8 grupos; PEIXES 8 grupos; ABELHAS 30 colmeias; pastos ~40; lotes ~15; ciclos ~6; sanidade ~67 aplicações; funcionários 8; ancestrais externos 40; lixeira 10 registros.
+- **0717 / LULU:** BOVINO, GIR, BRU, ALTO DA SERRA, 150 kg, nascimento 06/03/2026, SAUDÁVEL/ATIVO, com pai/mãe externos (`X9001`/`X9002`), 3 pesagens e valor agregado. A categoria **BRU é exclusiva dela** (o seed filtra `c !== 'BRU'`).
+- **Linhagem do 0717:** `X9001`/`X9002` + avós/bisavós/tataravós/quintavós (`X9003`–`X9015`) até 6 gerações, para exercitar o BFS da genealogia.
+- **FKs validadas antes de setar:** `pastoId`, `racaId` e `categoriaId` só são setados se o registro existir no banco (evita P2003). Aplicado em `grupos.ts`, `colmeias.ts` e `externos.ts`.
+- **`Animal.cicloId`** fica nulo; o ciclo efetivo vem de `Lote.cicloId`. Membros do lote via `Animal.loteId`.
+- **Insumos de sanidade:** `dadosExtras` com carência/periodicidade/dose/via; o campo `Insumo.dadosExtras` (`Json?`) foi adicionado ao schema.
+- **Idempotência:** `upsert`/`findFirst` na maioria; `deleteMany` antes de criar em despesas `MANUAL` e pagamentos/despesas `FOLHA`. Movimentações e sanidade não são idempotentes (duplicam se o seed rodar duas vezes sem reset).
+- **Datas fixas:** `d('YYYY-MM-DD')` do `utils.ts` (nunca `hoje()`/`new Date()` para dados de seed).
+- **Lixeira:** cria registros extras já deletados (`Animal` 9001–9003, 2 pastos, 3 insumos, 2 funcionários), sem mexer nos ativos.
+
+## Complemento — Banco, migrations e Docker
+
+- **Regra de ouro:** nunca misturar `prisma db push` com `prisma migrate deploy` no mesmo banco. `db push` cria tabelas sem histórico; o `migrate deploy` aborta com **P3005** ("database schema is not empty").
+- **Fluxo em dev:** `prisma migrate dev --name descricao` para gerar migration; `prisma migrate deploy` (serviço `migrate`) para aplicar; `prisma migrate reset --force` para apagar e reaplicar tudo.
+- **Pasta `migrations` no host:** o `Dockerfile` copia `prisma/` para a imagem (`COPY prisma ./prisma`), mas **não monta volume**. Migration criada dentro do container `--rm` **se perde** quando o container sai. Por isso as migrations devem ser geradas **no host** (`cd apps/api && npx prisma migrate dev ...`) e a imagem rebuildada depois.
+- **Drift:** se o banco tem tabelas/colunas que as migrations locais não criam (ex.: coluna `externo` adicionada via `db push`), o `migrate dev` acusa drift e pede reset. Solução em dev: apagar a pasta `migrations`, `db push --force-reset`, `migrate dev --name inicial_completa` (cria uma migration única com todo o schema) e rebuildar.
+- **`docker compose run` com comando:** sintaxe `docker compose run --rm --no-deps --user root api <comando>` (sem `--entrypoint ""`). O `--no-deps` contorna o serviço `migrate` quando ele está quebrando.
+- **Rebuild após mudança de código:** `docker compose build api seed` (o `seed` usa a imagem `rebanho-mvp-api`; sem rebuild, roda o código antigo).
+- **Coluna `externo`:** existe no banco e no schema; o filtro `externo: false` está aplicado nas consultas do rebanho.
+- **`Insumo.dadosExtras`:** campo `Json?` adicionado ao schema para carência/periodicidade/dose/via da sanidade.
+
+## Complemento — Comandos úteis (atualizados)
+
+```bash
+# Rodar o seed (caminho normal, com migrate)
+docker compose run --rm seed
+
+# Rodar o seed direto no api (contorna o serviço migrate)
+docker compose run --rm --no-deps --user root api node_modules/.bin/tsx prisma/seed.ts
+
+# Gerar migration no host (com o db de pé)
+cd apps/api && npx prisma migrate dev --name descricao_curta
+
+# Resetar banco + aplicar migrations (dev, apaga dados)
+docker compose run --rm --no-deps --user root api node_modules/.bin/prisma migrate reset --force
+
+# Limpar banco e sincronizar schema (sem histórico)
+docker compose run --rm --no-deps --user root api node_modules/.bin/prisma db push --force-reset
+
+# Ver contagens por model (via arquivo SQL)
+docker compose cp contagens.sql db:/tmp/contagens.sql
+docker compose exec db psql -U agrologix -d agrologix -f /tmp/contagens.sql

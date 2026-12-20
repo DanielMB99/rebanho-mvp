@@ -3,6 +3,7 @@
 // Transforma o pedido em parcelas. Cada parcela é de um animal, de uma cadeia
 // sem animal (lavoura) ou da fazenda (gasto geral, sem cadeia). A soma das
 // parcelas é sempre o valor da despesa, então nada conta duas vezes.
+// Animais externos (externo = true) ficam de fora: existem só para genealogia.
 // ==========================================
 import type { Prisma } from '@prisma/client';
 import { ErroValidacao, lerDinheiro } from '../routes/validacao';
@@ -27,6 +28,7 @@ export function lerValorPositivo(valor: unknown, campo: string): bigint {
 }
 
 // Animais que recebem o custo. Vendidos, mortos e transferidos não entram.
+// Externos também não (usados apenas na genealogia).
 async function buscarAnimais(
   prisma: Prisma.TransactionClient,
   especieId: string,
@@ -35,7 +37,7 @@ async function buscarAnimais(
 ) {
   const buscar = (filtro: object) =>
     prisma.animal.findMany({
-      where: { especieId, deletado: false, status: { not: 'INATIVO' }, ...filtro },
+      where: { especieId, deletado: false, externo: false, status: { not: 'INATIVO' }, ...filtro },
       select: { id: true, identificacao: true, quantidade: true, peso: true },
       orderBy: { id: 'asc' },
     });
@@ -154,7 +156,7 @@ export function gravarDespesa(
 // Resposta da conferência do rateio: parcelas com o animal de cada uma
 export async function detalharParcelas(prisma: Prisma.TransactionClient, parcelas: Parcela[]) {
   const animais = await prisma.animal.findMany({
-    where: { id: { in: parcelas.flatMap((p) => p.animalId ?? []) } },
+    where: { id: { in: parcelas.flatMap((p) => p.animalId ?? []) }, externo: false },
     select: { id: true, identificacao: true, nome: true, quantidade: true },
   });
   const porId = new Map(animais.map((a) => [a.id, a]));

@@ -34,6 +34,7 @@ type FormularioAnimalProps = {
   registroPadrao?: string;
   unidadePeso?: string | null; // da espécie; vazio segue a unidade geral
   unidadeArea?: string | null;
+  externoFixo?: boolean; // ancestral externo: só genealogia
   onSucesso: (animal: any) => void;
   onCancelar?: () => void;
 };
@@ -50,6 +51,9 @@ const CAMPOS_FORA_DA_COLMEIA = new Set(['dataNascimento', 'custom_rainha']);
 // Na edição o peso vem do histórico de pesagens, na tela do animal
 const CAMPOS_SO_NO_CADASTRO = new Set(['peso', 'dataUltimaPesagem']);
 
+// Externo não tem pasto, lote nem ciclo
+const CAMPOS_FORA_DO_EXTERNO = new Set(['pastoId', 'loteId', 'cicloId']);
+
 // Configurações salvas podem trazer um campo fixo de seleção sem as opções
 // (ex.: situação). Nesse caso usa as do formulário padrão.
 function comOpcoes(campo: CampoConfig): CampoConfig {
@@ -64,7 +68,12 @@ function comOpcoes(campo: CampoConfig): CampoConfig {
 function comUnidade(campo: CampoConfig, unidade: string): CampoConfig {
   if (unidade !== 'ARROBA') return campo;
   const nome = (campo.label || 'Peso').replace(/\s*\(kg\)/i, '');
-  return { ...campo, label: `${nome} (${rotuloPeso(unidade)})`, placeholder: 'EX: 18.5', validacao: { min: 0, passo: 0.01 } };
+  return {
+    ...campo,
+    label: `${nome} (${rotuloPeso(unidade)})`,
+    placeholder: 'EX: 18.5',
+    validacao: { min: 0, passo: 0.01 },
+  };
 }
 
 // ==========================================
@@ -82,6 +91,7 @@ export default function FormularioAnimal({
   registroPadrao,
   unidadePeso,
   unidadeArea,
+  externoFixo,
   onSucesso,
   onCancelar,
 }: FormularioAnimalProps) {
@@ -125,11 +135,15 @@ export default function FormularioAnimal({
 
   const ehColmeia = valores['registro'] === 'COLMEIA';
   const ehGrupo = valores['registro'] === 'GRUPO';
+  const ehExterno = externoFixo === true;
   const unidade = ehColmeia ? 'a colmeia' : ehGrupo ? 'o grupo' : 'o animal';
+
   const campoAparece = (c: any) =>
     c.visivel !== false &&
     !((ehColmeia || ehGrupo) && CAMPOS_SO_DE_ANIMAL.has(c.id)) &&
-    !(ehColmeia && CAMPOS_FORA_DA_COLMEIA.has(c.id)) && !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
+    !(ehColmeia && CAMPOS_FORA_DA_COLMEIA.has(c.id)) &&
+    !(ehExterno && CAMPOS_FORA_DO_EXTERNO.has(c.id)) &&
+    !(modo === 'edicao' && CAMPOS_SO_NO_CADASTRO.has(c.id));
 
   const configTemOrigem = secoesOrdenadas.some((s: any) =>
     (s.campos || []).some((c: any) => c.id === 'origem' && campoAparece(c))
@@ -164,8 +178,10 @@ export default function FormularioAnimal({
     e.preventDefault();
     setErro('');
 
-    if (semPasto) {
-      const ok = confirm(`${unidade.charAt(0).toUpperCase()}${unidade.slice(1)} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`);
+    if (semPasto && !ehExterno) {
+      const ok = confirm(
+        `${unidade.charAt(0).toUpperCase()}${unidade.slice(1)} ficará ${rotuloSemPasto}. Deseja continuar mesmo assim?`
+      );
       if (!ok) return;
     }
 
@@ -194,16 +210,17 @@ export default function FormularioAnimal({
         }),
         registro: valores['registro'],
         quantidade: ehGrupo ? valores['quantidade'] : 1,
-        loteId: valores['loteId'] || null,
-        cicloId: valores['cicloId'] || null,
+        loteId: ehExterno ? null : valores['loteId'] || null,
+        cicloId: ehExterno ? null : valores['cicloId'] || null,
         dataCompra: valores['dataCompra'] || null,
         valorCompra: valores['valorCompra'] || null,
-        pastoId: valores['pastoId'] || null,
+        pastoId: ehExterno ? null : valores['pastoId'] || null,
         origem: valores['origem'] || null,
         origemVendedor: valores['origemVendedor'] || null,
         paiBrinco: ehColmeia || ehGrupo ? null : valores['paiBrinco'] || null,
         maeBrinco: ehColmeia || ehGrupo ? null : valores['maeBrinco'] || null,
         especieId,
+        externo: externoFixo === true,
         dadosExtras: Object.keys(dadosExtras).length > 0 ? dadosExtras : null,
       };
 
@@ -240,9 +257,21 @@ export default function FormularioAnimal({
     <div className="max-w-5xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-gray-200">
       <h1 className="text-2xl font-bold text-[#1b4332] mb-6 border-b pb-2">
         {modo === 'cadastro'
-          ? ehColmeia ? 'Cadastro de colmeia' : ehGrupo ? `Cadastro de grupo — ${especieNome}` : `Cadastro de ${especieNome} — Rebanho`
+          ? ehExterno
+            ? `Cadastro de ancestral externo — ${especieNome}`
+            : ehColmeia
+              ? 'Cadastro de colmeia'
+              : ehGrupo
+                ? `Cadastro de grupo — ${especieNome}`
+                : `Cadastro de ${especieNome} — Rebanho`
           : `Editar ${especieNome} — ${ehColmeia ? 'Colmeia' : ehGrupo ? 'Grupo' : 'Brinco'} ${animalInicial?.identificacao || ''}`}
       </h1>
+
+      {ehExterno && (
+        <div className="bg-amber-50 text-amber-800 p-3 rounded-lg mb-4 text-sm font-medium border border-amber-200">
+          Este animal é um ancestral externo: existe apenas para genealogia (não entra em rebanho, pastos, custos ou sanidade).
+        </div>
+      )}
 
       {erro && (
         <div className="bg-red-50 text-red-700 p-3 rounded-lg mb-4 text-sm font-medium border border-red-200 flex items-center gap-2">

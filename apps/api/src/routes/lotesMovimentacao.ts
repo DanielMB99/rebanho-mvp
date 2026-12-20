@@ -1,17 +1,17 @@
 // ==========================================
-// LOTES: MOVIMENTAÇÃO ENTRE PASTOS E HISTÓRICO
-// Rotas extras ao agrupamentosRoutes (que cuida do CRUD do lote e dos animais).
-// Aqui ficam: mover o lote inteiro para outro pasto (com validação sanitária)
-// e consultar o histórico de movimentações do lote.
+// MOVIMENTAÇÃO DE LOTE (mover o lote inteiro entre pastos)
+// Animais externos (externo = true) ficam de fora da movimentação.
 // ==========================================
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { ErroValidacao } from './validacao';
+import { registrarMovimentacaoAnimal } from './movimentacoes';
 
 class NaoEncontrado extends Error {}
 
-// Valida a regra sanitária do animal contra o pasto destino
-// (mesma lógica de pastoAceitaAnimal usada em animais.ts)
+// ==========================================
+// REGRA: o pasto aceita o animal? (mesma lógica de animais.ts)
+// ==========================================
 function pastoAceita(
   pasto: any,
   situacao: string,
@@ -65,8 +65,6 @@ export default function lotesMovimentacaoRoutes(prisma: PrismaClient) {
 
   // ==========================================
   // MOVER LOTE INTEIRO ENTRE PASTOS
-  // Valida a regra sanitária de cada animal contra o pasto destino.
-  // Se algum animal impedir, bloqueia tudo e lista os impedimentos.
   // ==========================================
   router.post('/:id/mover-pasto', async (req, res) => {
     try {
@@ -76,7 +74,8 @@ export default function lotesMovimentacaoRoutes(prisma: PrismaClient) {
         where: { id: req.params.id, deletado: false },
         include: {
           animais: {
-            where: { deletado: false },
+            // Ignora externos: lote só contém animais reais
+            where: { deletado: false, externo: false },
             select: { id: true, identificacao: true, situacao: true, especieId: true, pastoId: true },
           },
         },
@@ -108,10 +107,22 @@ export default function lotesMovimentacaoRoutes(prisma: PrismaClient) {
       const pastoOrigemId = lote.animais[0]?.pastoId ?? null;
 
       await prisma.$transaction(async (db) => {
+        // Atualiza apenas animais reais
         await db.animal.updateMany({
-          where: { id: { in: lote.animais.map((a) => a.id) } },
+          where: { id: { in: lote.animais.map((a) => a.id) }, externo: false },
           data: { pastoId: pastoDestinoId },
         });
+
+        // Registra movimentação (PASTO) para cada animal do lote
+        for (const a of lote.animais) {
+          await registrarMovimentacaoAnimal(db, {
+            animalId: a.id,
+            pastoAntesId: a.pastoId ?? null,
+            pastoDepoisId: pastoDestinoId ?? null,
+            observacao: `Lote ${lote.nome} movido de pasto`,
+          });
+        }
+
         await db.movimentacaoLote.create({
           data: {
             loteId: lote.id,

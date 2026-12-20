@@ -25,7 +25,8 @@ export default function dashboardRoutes(prisma: PrismaClient) {
     try {
       const { especie } = req.query;
 
-      const filtroAnimal: any = { deletado: false };
+      // Filtro base: animais não deletados e NÃO externos (externos só servem para genealogia)
+      const filtroAnimal: any = { deletado: false, externo: false };
       const especieId = especie ? String(especie).toUpperCase() : null;
       if (especieId) filtroAnimal.especieId = especieId;
 
@@ -72,7 +73,8 @@ export default function dashboardRoutes(prisma: PrismaClient) {
     try {
       const especie = req.params.especie.toUpperCase();
 
-      const filtroAnimal = { especieId: especie, deletado: false };
+      // Filtro base: não deletados e NÃO externos
+      const filtroAnimal = { especieId: especie, deletado: false, externo: false };
       const contadores = await contarStatusESituacao(prisma, filtroAnimal);
 
       const areas = await calcularAreaPorEspecie(prisma);
@@ -105,7 +107,8 @@ export default function dashboardRoutes(prisma: PrismaClient) {
   // ==========================================
   router.get('/geral', async (req, res) => {
     try {
-      const filtroGeral = { deletado: false };
+      // Filtro geral: não deletados e NÃO externos
+      const filtroGeral = { deletado: false, externo: false };
       const contadores = await contarStatusESituacao(prisma, filtroGeral);
 
       const pastosAtivos = await prisma.pasto.findMany({

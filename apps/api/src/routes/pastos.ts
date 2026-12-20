@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { calcularStatusPasto } from './utils';
 import { cabecasPorPasto } from './dashboardHelpers';
+import { registrarMovimentacaoAnimal } from './movimentacoes';
 
 // ==========================================
 // FINALIDADES VÁLIDAS
@@ -74,7 +75,7 @@ export default function pastosRoutes(prisma: PrismaClient) {
         where,
         include: { especies: true },
       });
-      // Conta cabeças, não registros: um grupo vale pela sua quantidade
+      // cabecasPorPasto já ignora animais externos (externo = false)
       const cabecas = await cabecasPorPasto(prisma);
       res.json(pastos.map((p) => ({ ...p, _count: { animais: cabecas.get(p.id) ?? 0 } })));
     } catch (error) {
@@ -94,8 +95,9 @@ export default function pastosRoutes(prisma: PrismaClient) {
       });
       if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
 
+      // Ignora animais externos (usados apenas na genealogia)
       const animais = await prisma.animal.findMany({
-        where: { pastoId: pasto.id, deletado: false },
+        where: { pastoId: pasto.id, deletado: false, externo: false },
         include: { raca: true, categoria: true, lote: true },
         orderBy: { identificacao: 'asc' },
       });
@@ -113,7 +115,6 @@ export default function pastosRoutes(prisma: PrismaClient) {
 
   // ==========================================
   // POST /:id/animais — ADICIONAR ANIMAIS AO PASTO
-  // Valida a regra sanitária de cada animal contra o pasto.
   // ==========================================
   router.post('/:id/animais', async (req, res) => {
     try {
@@ -124,15 +125,17 @@ export default function pastosRoutes(prisma: PrismaClient) {
       if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
 
       const animaisIds: string[] = Array.isArray(req.body?.animaisIds)
-        ? [...new Set(req.body.animaisIds.map(String))]
+        ? ([...new Set(req.body.animaisIds.map((id: any) => String(id)))] as string[])
         : [];
+
       if (animaisIds.length === 0) {
         return res.status(400).json({ error: 'Selecione pelo menos um animal.' });
       }
 
+      // Ignora animais externos: não podem ser alocados em pasto
       const animais = await prisma.animal.findMany({
-        where: { id: { in: animaisIds }, deletado: false },
-        select: { id: true, identificacao: true, situacao: true, especieId: true, status: true },
+        where: { id: { in: animaisIds }, deletado: false, externo: false },
+        select: { id: true, identificacao: true, situacao: true, especieId: true, status: true, pastoId: true },
       });
       if (animais.length !== animaisIds.length) {
         return res.status(400).json({ error: 'Algum animal não existe mais. Atualize a lista.' });
@@ -155,9 +158,19 @@ export default function pastosRoutes(prisma: PrismaClient) {
         });
       }
 
-      await prisma.animal.updateMany({
-        where: { id: { in: animaisIds } },
-        data: { pastoId: pasto.id },
+      await prisma.$transaction(async (db) => {
+        await db.animal.updateMany({
+          where: { id: { in: animaisIds }, externo: false },
+          data: { pastoId: pasto.id },
+        });
+
+        for (const a of animais) {
+          await registrarMovimentacaoAnimal(db, {
+            animalId: a.id,
+            pastoAntesId: a.pastoId ?? null,
+            pastoDepoisId: pasto.id,
+          });
+        }
       });
 
       res.json({ message: `${animais.length} animal(is) adicionado(s) ao pasto ${pasto.nome}.` });
@@ -178,18 +191,33 @@ export default function pastosRoutes(prisma: PrismaClient) {
       if (!pasto) return res.status(404).json({ error: 'Pasto não encontrado.' });
 
       const animaisIds: string[] = Array.isArray(req.body?.animaisIds)
-        ? [...new Set(req.body.animaisIds.map(String))]
+        ? ([...new Set(req.body.animaisIds.map((id: any) => String(id)))] as string[])
         : [];
       if (animaisIds.length === 0) {
         return res.status(400).json({ error: 'Selecione pelo menos um animal.' });
       }
 
-      const result = await prisma.animal.updateMany({
-        where: { id: { in: animaisIds }, pastoId: pasto.id, deletado: false },
-        data: { pastoId: null },
+      const animais = await prisma.animal.findMany({
+        where: { id: { in: animaisIds }, pastoId: pasto.id, deletado: false, externo: false },
+        select: { id: true, pastoId: true },
       });
 
-      res.json({ message: `${result.count} animal(is) retirado(s) do pasto ${pasto.nome}.` });
+      await prisma.$transaction(async (db) => {
+        const result = await db.animal.updateMany({
+          where: { id: { in: animaisIds }, pastoId: pasto.id, deletado: false, externo: false },
+          data: { pastoId: null },
+        });
+
+        for (const a of animais) {
+          await registrarMovimentacaoAnimal(db, {
+            animalId: a.id,
+            pastoAntesId: pasto.id,
+            pastoDepoisId: null,
+          });
+        }
+
+        res.json({ message: `${result.count} animal(is) retirado(s) do pasto ${pasto.nome}.` });
+      });
     } catch (error) {
       console.error('Erro ao retirar animais do pasto:', error);
       res.status(500).json({ error: 'Erro ao retirar animais do pasto.' });
@@ -197,7 +225,7 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // POST / — CRIAR PASTO (tipo calculado automaticamente)
+  // POST / — CRIAR PASTO
   // ==========================================
   router.post('/', async (req, res) => {
     try {
@@ -236,7 +264,7 @@ export default function pastosRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // PUT /:id — EDITAR PASTO (tipo recalculado automaticamente)
+  // PUT /:id — EDITAR PASTO
   // ==========================================
   router.put('/:id', async (req, res) => {
     try {
@@ -284,9 +312,10 @@ export default function pastosRoutes(prisma: PrismaClient) {
         return res.status(400).json({ error: 'Selecione pelo menos um pasto.' });
       }
 
+      // Ignora animais externos na contagem de ocupação
       const pastos = await prisma.pasto.findMany({
         where: { id: { in: ids }, deletado: false },
-        include: { _count: { select: { animais: { where: { deletado: false } } } } },
+        include: { _count: { select: { animais: { where: { deletado: false, externo: false } } } } },
       });
       if (pastos.length !== ids.length) {
         return res.status(404).json({ error: 'Algum pasto selecionado não existe mais. Atualize a lista.' });
@@ -316,8 +345,9 @@ export default function pastosRoutes(prisma: PrismaClient) {
   // ==========================================
   router.delete('/:id', async (req, res) => {
     try {
+      // Ignora animais externos: só conta animais reais do rebanho
       const animais = await prisma.animal.findMany({
-        where: { pastoId: req.params.id, deletado: false },
+        where: { pastoId: req.params.id, deletado: false, externo: false },
       });
 
       if (animais.length > 0) {

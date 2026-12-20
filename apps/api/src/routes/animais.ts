@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 import { calcularStatusAnimal, pastoAceitaAnimal } from './utils';
 import { ErroValidacao, lerData, lerPeso, lerRegistro, lerCompra } from './validacao';
 import { registrarPesagem, sincronizarPeso } from './pesagem';
+import { registrarMovimentacaoAnimal } from './movimentacoes';
 
 // ==========================================
 // HELPER: normaliza dadosExtras (custom_*)
@@ -19,11 +20,8 @@ function normalizarDadosExtras(dadosExtras: any): any {
   let temAlgo = false;
 
   for (const [chave, valor] of Object.entries(dadosExtras)) {
-    // Só persiste chaves custom_*
     if (!chave.startsWith('custom_')) continue;
-
     if (valor === undefined || valor === null || valor === '') continue;
-
     resultado[chave] = valor;
     temAlgo = true;
   }
@@ -58,14 +56,17 @@ export default function animaisRoutes(prisma: PrismaClient) {
   const router = Router();
 
   // ==========================================
-  // ROTAS DE LEITURA (GET)
+  // GET / — LISTAR ANIMAIS (só da fazenda; externos ficam de fora)
   // ==========================================
-
-  // Lista todos os animais (com filtros opcionais)
   router.get('/', async (req, res) => {
     try {
-      const { especie, status } = req.query;
+      const { especie, status, externo } = req.query;
       const where: any = { deletado: false };
+      // Por padrão, exclui os externos (só genealogia).
+      // Se ?externo=true, lista só os externos (para a tela de genealogia).
+      if (externo === 'true') where.externo = true;
+      else where.externo = false;
+
       if (especie) where.especieId = String(especie).toUpperCase();
       if (status) where.status = String(status).toUpperCase();
 
@@ -80,7 +81,9 @@ export default function animaisRoutes(prisma: PrismaClient) {
     }
   });
 
-  // Busca um animal específico pelo ID
+  // ==========================================
+  // GET /:id — BUSCAR ANIMAL (externo ou não, para detalhe/genealogia)
+  // ==========================================
   router.get('/:id', async (req, res) => {
     try {
       const animal = await prisma.animal.findUnique({
@@ -105,7 +108,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTAS DE CADASTRO (POST)
+  // POST / — CADASTRAR ANIMAL (ou ancestral externo, se externo=true)
   // ==========================================
   router.post('/', async (req, res) => {
     try {
@@ -129,6 +132,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
         dadosExtras,
         loteId,
         cicloId,
+        externo,
       } = req.body;
 
       if (!identificacao) return res.status(400).json({ error: 'Brinco obrigatório.' });
@@ -144,8 +148,10 @@ export default function animaisRoutes(prisma: PrismaClient) {
         return res.status(400).json({ error: `Brinco ${brincoFormatado} já existe.` });
       }
 
-      // Validação do pasto (regra sanitária centralizada)
-      if (pastoId) {
+      const ehExterno = externo === true;
+
+      // Validação do pasto só para animal da fazenda
+      if (pastoId && !ehExterno) {
         const pasto = await prisma.pasto.findUnique({
           where: { id: pastoId },
           include: { especies: true },
@@ -156,13 +162,16 @@ export default function animaisRoutes(prisma: PrismaClient) {
         }
       }
 
-      await validarAgrupamentos(prisma, especieId, { loteId, cicloId });
+      if (!ehExterno) {
+        await validarAgrupamentos(prisma, especieId, { loteId, cicloId });
+      }
+
       const especie = await prisma.especie.findUnique({ where: { id: String(especieId) } });
       if (!especie || especie.deletado) {
         return res.status(400).json({ error: 'Espécie não encontrada.' });
       }
+
       const registro = lerRegistro(req.body, especie.registroPadrao);
-      // Apelido e sexo são de um animal, não de um grupo ou colmeia
       const ehIndividual = registro.registro === 'INDIVIDUAL';
       const compra = lerCompra(req.body);
       const pesoInicial = peso ? lerPeso(peso) : null;
@@ -174,8 +183,9 @@ export default function animaisRoutes(prisma: PrismaClient) {
         data: {
           ...registro,
           ...compra,
-          loteId: loteId || null,
-          cicloId: cicloId || null,
+          externo: ehExterno,
+          loteId: ehExterno ? null : loteId || null,
+          cicloId: ehExterno ? null : cicloId || null,
           identificacao: brincoFormatado,
           nome: nome && ehIndividual ? nome.toUpperCase() : null,
           especieId,
@@ -184,18 +194,16 @@ export default function animaisRoutes(prisma: PrismaClient) {
           sexo: sexo && ehIndividual ? sexo.toUpperCase() : null,
           peso: pesoInicial,
           dataUltimaPesagem: pesoInicial ? dataPesagem : null,
-          pesagens: pesoInicial
-            ? { create: { data: dataPesagem, peso: pesoInicial } }
-            : undefined,
+          pesagens: pesoInicial ? { create: { data: dataPesagem, peso: pesoInicial } } : undefined,
           dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
           origem: origem ? origem.toUpperCase() : null,
           origemVendedor: origemVendedor ? origemVendedor.toUpperCase() : null,
           sisbov: sisbov ? sisbov.toUpperCase() : null,
           paiBrinco: paiBrinco ? String(paiBrinco).replace(/\D/g, '') : null,
           maeBrinco: maeBrinco ? String(maeBrinco).replace(/\D/g, '') : null,
-          pastoId: pastoId || null,
-          situacao: situacao.toUpperCase(),
-          status: calcularStatusAnimal(situacao),
+          pastoId: ehExterno ? null : pastoId || null,
+          situacao: (situacao || 'SAUDÁVEL').toUpperCase(),
+          status: ehExterno ? 'INATIVO' : calcularStatusAnimal(situacao),
           dadosExtras: normalizarDadosExtras(dadosExtras),
         },
       });
@@ -208,29 +216,15 @@ export default function animaisRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTAS DE EDIÇÃO (PUT)
+  // PUT /:id — EDITAR ANIMAL (não deixa mexer no externo)
   // ==========================================
   router.put('/:id', async (req, res) => {
     try {
       const { id } = req.params;
       const {
-        identificacao,
-        nome,
-        racaId,
-        categoriaId,
-        sexo,
-        dataNascimento,
-        origem,
-        origemVendedor,
-        sisbov,
-        paiBrinco,
-        maeBrinco,
-        pastoId,
-        situacao,
-        especieId,
-        dadosExtras,
-        loteId,
-        cicloId,
+        identificacao, nome, racaId, categoriaId, sexo, dataNascimento,
+        origem, origemVendedor, sisbov, paiBrinco, maeBrinco, pastoId,
+        situacao, especieId, dadosExtras, loteId, cicloId,
       } = req.body;
 
       if (!identificacao) return res.status(400).json({ error: 'Brinco obrigatório.' });
@@ -241,8 +235,7 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
       const especieFinal = especieId || atual.especieId;
 
-      // Validação do pasto (regra sanitária centralizada)
-      if (pastoId) {
+      if (pastoId && !atual.externo) {
         const pasto = await prisma.pasto.findUnique({
           where: { id: pastoId },
           include: { especies: true },
@@ -253,21 +246,21 @@ export default function animaisRoutes(prisma: PrismaClient) {
         }
       }
 
-      await validarAgrupamentos(prisma, atual.especieId, { loteId, cicloId }, atual);
+      if (!atual.externo) {
+        await validarAgrupamentos(prisma, atual.especieId, { loteId, cicloId }, atual);
+      }
 
-      const registro =
-        req.body.registro !== undefined ? lerRegistro(req.body, atual.especie.registroPadrao) : null;
+      const registro = req.body.registro !== undefined ? lerRegistro(req.body, atual.especie.registroPadrao) : null;
       const ehIndividual = (registro ?? atual).registro === 'INDIVIDUAL';
 
-      // O peso não é alterado aqui: ele vem do histórico de pesagens.
-      // Campos ausentes no corpo mantêm o valor atual.
+      const pastoAntesId = atual.pastoId ?? null;
+      const loteAntesId = atual.loteId ?? null;
+
       const animalAtualizado = await prisma.animal.update({
         where: { id },
         data: {
           ...(registro ?? {}),
-          ...(req.body.valorCompra !== undefined || req.body.dataCompra !== undefined
-            ? lerCompra(req.body)
-            : {}),
+          ...(req.body.valorCompra !== undefined || req.body.dataCompra !== undefined ? lerCompra(req.body) : {}),
           loteId: loteId === undefined ? undefined : loteId || null,
           cicloId: cicloId === undefined ? undefined : cicloId || null,
           identificacao: brincoFormatado,
@@ -282,11 +275,21 @@ export default function animaisRoutes(prisma: PrismaClient) {
           paiBrinco: paiBrinco ? String(paiBrinco).replace(/\D/g, '') : null,
           maeBrinco: maeBrinco ? String(maeBrinco).replace(/\D/g, '') : null,
           pastoId: pastoId || null,
-          situacao: situacao.toUpperCase(),
-          status: calcularStatusAnimal(situacao),
+          situacao: situacao ? situacao.toUpperCase() : atual.situacao,
+          status: atual.externo ? atual.status : calcularStatusAnimal(situacao),
           dadosExtras: normalizarDadosExtras(dadosExtras),
         },
       });
+
+      if (!atual.externo) {
+        await registrarMovimentacaoAnimal(prisma, {
+          animalId: atual.id,
+          pastoAntesId,
+          pastoDepoisId: animalAtualizado.pastoId ?? null,
+          loteAntesId,
+          loteDepoisId: animalAtualizado.loteId ?? null,
+        });
+      }
 
       res.json(animalAtualizado);
     } catch (error) {
@@ -298,13 +301,14 @@ export default function animaisRoutes(prisma: PrismaClient) {
 
   // ==========================================
   // PESAGENS
-  // Uma por dia: repetir a data corrige a pesagem daquele dia.
   // ==========================================
   router.post('/:id/pesagens', async (req, res) => {
     try {
       const animal = await prisma.animal.findUnique({ where: { id: req.params.id } });
-      if (!animal || animal.deletado) {
-        return res.status(404).json({ error: 'Animal não encontrado.' });
+      if (!animal || animal.deletado) return res.status(404).json({ error: 'Animal não encontrado.' });
+      // Animal externo existe só para genealogia: não recebe pesagem
+      if (animal.externo) {
+        return res.status(400).json({ error: 'Animal externo (genealogia) não recebe pesagem.' });
       }
       const pesagem = await registrarPesagem(prisma, {
         animalId: animal.id,
@@ -337,10 +341,8 @@ export default function animaisRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // ROTAS DE EXCLUSÃO E MOVIMENTAÇÃO (DELETE E POST)
+  // DELETE /:id — soft delete
   // ==========================================
-
-  // Move o animal para a lixeira (Soft Delete)
   router.delete('/:id', async (req, res) => {
     try {
       await prisma.animal.update({
@@ -354,46 +356,38 @@ export default function animaisRoutes(prisma: PrismaClient) {
   });
 
   // ==========================================
-  // MOVE ANIMAIS EM MASSA PARA OUTRO PASTO
+  // POST /mover — mover em massa para outro pasto
   // ==========================================
   router.post('/mover', async (req, res) => {
     try {
       const { animaisIds, pastoDestinoId } = req.body;
+      if (!animaisIds || animaisIds.length === 0) return res.status(400).json({ error: 'Nenhum animal selecionado.' });
 
-      if (!animaisIds || animaisIds.length === 0) {
-        return res.status(400).json({ error: 'Nenhum animal selecionado.' });
-      }
-
-      const pasto = await prisma.pasto.findUnique({
-        where: { id: pastoDestinoId },
-        include: { especies: true },
-      });
-
+      const pasto = await prisma.pasto.findUnique({ where: { id: pastoDestinoId }, include: { especies: true } });
       const animais = await prisma.animal.findMany({
-        where: { id: { in: animaisIds }, deletado: false },
-        select: { id: true, especieId: true, identificacao: true, situacao: true },
+        where: { id: { in: animaisIds }, deletado: false, externo: false },
+        select: { id: true, especieId: true, identificacao: true, situacao: true, pastoId: true },
       });
-
-      if (animais.length === 0) {
-        return res.status(400).json({ error: 'Nenhum animal válido encontrado.' });
-      }
+      if (animais.length === 0) return res.status(400).json({ error: 'Nenhum animal válido encontrado.' });
 
       for (const a of animais) {
         const check = pastoAceitaAnimal(pasto, a.situacao, a.especieId);
-        if (!check.ok) {
-          return res.status(400).json({
-            error: `Animal ${a.identificacao}: ${check.motivo}`,
-          });
-        }
+        if (!check.ok) return res.status(400).json({ error: `Animal ${a.identificacao}: ${check.motivo}` });
       }
 
-      const resultado = await prisma.animal.updateMany({
-        where: { id: { in: animaisIds }, deletado: false },
-        data: { pastoId: pastoDestinoId },
-      });
-
-      res.json({
-        message: `${resultado.count} animais movidos com sucesso para ${pasto?.nome ?? pastoDestinoId}.`,
+      await prisma.$transaction(async (db) => {
+        const resultado = await db.animal.updateMany({
+          where: { id: { in: animaisIds }, deletado: false, externo: false },
+          data: { pastoId: pastoDestinoId },
+        });
+        for (const a of animais) {
+          await registrarMovimentacaoAnimal(db, {
+            animalId: a.id,
+            pastoAntesId: a.pastoId ?? null,
+            pastoDepoisId: pastoDestinoId ?? null,
+          });
+        }
+        res.json({ message: `${resultado.count} animais movidos com sucesso para ${pasto?.nome ?? pastoDestinoId}.` });
       });
     } catch (error) {
       console.error('Erro ao mover animais:', error);

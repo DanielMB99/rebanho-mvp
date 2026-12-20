@@ -9,6 +9,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   Warehouse,
+  Fence,
   Sprout,
   Tractor,
   CircleDollarSign,
@@ -119,7 +120,7 @@ export default function Sidebar({ nomeFazenda, badgeLixeira, gestor }: SidebarPr
           className={`relative group ${itemClass('/rebanho')}`}
           title={isExpanded ? undefined : 'Animais e Rebanho'}
         >
-          <Warehouse size={26} className="min-w-[26px]" />
+          <Fence size={26} className="min-w-[26px]" />
           {isExpanded && <span className="font-medium ml-3">Animais e Rebanho</span>}
           {!isExpanded && <span className={tooltipClass}>Animais e Rebanho</span>}
         </Link>
